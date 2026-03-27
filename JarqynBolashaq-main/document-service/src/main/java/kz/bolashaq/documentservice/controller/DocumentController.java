@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import kz.bolashaq.documentservice.dto.ApiResponse;
 import kz.bolashaq.documentservice.dto.DocumentResponse;
 import kz.bolashaq.documentservice.dto.DocumentUploadRequest;
+import kz.bolashaq.documentservice.dto.DocumentVerificationRequest;
 import kz.bolashaq.documentservice.service.DocumentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -57,7 +58,7 @@ public class DocumentController {
             @PathVariable UUID applicationId,
             Authentication auth) {
         return ResponseEntity.ok(
-                documentService.getDocuments(applicationId, extractUserId(auth), isAdmin(auth)));
+                documentService.getDocuments(applicationId, extractUserId(auth), isAdmin(auth), isReviewer(auth)));
     }
 
     @Operation(summary = "Скачать документ")
@@ -70,13 +71,31 @@ public class DocumentController {
                 applicationId,
                 documentId,
                 extractUserId(auth),
-                isAdmin(auth)
+                isAdmin(auth),
+                isReviewer(auth)
         );
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(download.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + download.fileName() + "\"")
                 .body(download.resource());
+    }
+
+    @Operation(summary = "Подтвердить или отклонить документ")
+    @PatchMapping("/{documentId}/verification")
+    public ResponseEntity<DocumentResponse> verify(
+            @PathVariable UUID applicationId,
+            @PathVariable UUID documentId,
+            @Valid @RequestBody DocumentVerificationRequest request,
+            Authentication auth) {
+        return ResponseEntity.ok(documentService.verifyDocument(
+                applicationId,
+                documentId,
+                extractUserId(auth),
+                isAdmin(auth),
+                isReviewer(auth),
+                request
+        ));
     }
 
     @Operation(summary = "Удалить документ из заявки")
@@ -95,5 +114,9 @@ public class DocumentController {
 
     private boolean isAdmin(Authentication auth) {
         return documentService.hasAdminRole(auth);
+    }
+
+    private boolean isReviewer(Authentication auth) {
+        return documentService.hasReviewerRole(auth);
     }
 }

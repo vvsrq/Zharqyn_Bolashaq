@@ -2,6 +2,7 @@ package kz.bolashaq.documentservice.dto;
 
 import kz.bolashaq.documentservice.entity.Document;
 import kz.bolashaq.documentservice.entity.enums.DocumentType;
+import kz.bolashaq.documentservice.entity.enums.DocumentVerificationStatus;
 import lombok.Builder;
 import lombok.Data;
 
@@ -17,6 +18,10 @@ public class DocumentResponse {
     private String fileName;
     private String url;
     private LocalDateTime uploadedAt;
+    private DocumentVerificationStatus verificationStatus;
+    private String reviewComment;
+    private UUID reviewedBy;
+    private LocalDateTime reviewedAt;
 
     public static DocumentResponse from(Document doc) {
         return DocumentResponse.builder()
@@ -25,6 +30,10 @@ public class DocumentResponse {
                 .fileName(doc.getFileName())
                 .url(doc.getUrl())
                 .uploadedAt(doc.getUploadedAt())
+                .verificationStatus(doc.getVerificationStatus())
+                .reviewComment(doc.getReviewComment())
+                .reviewedBy(doc.getReviewedBy())
+                .reviewedAt(doc.getReviewedAt())
                 .build();
     }
 }

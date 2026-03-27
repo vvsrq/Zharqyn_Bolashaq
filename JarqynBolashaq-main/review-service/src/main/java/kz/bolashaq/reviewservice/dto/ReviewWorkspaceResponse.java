@@ -153,7 +153,11 @@ public record ReviewWorkspaceResponse(
             DocumentType type,
             String fileName,
             String url,
-            LocalDateTime uploadedAt
+            LocalDateTime uploadedAt,
+            DocumentVerificationStatus verificationStatus,
+            String reviewComment,
+            UUID reviewedBy,
+            LocalDateTime reviewedAt
     ) {
         static DocumentDetail from(Document document) {
             return new DocumentDetail(
@@ -161,7 +165,11 @@ public record ReviewWorkspaceResponse(
                     document.getType(),
                     document.getFileName(),
                     document.getUrl(),
-                    document.getUploadedAt()
+                    document.getUploadedAt(),
+                    document.getVerificationStatus(),
+                    document.getReviewComment(),
+                    document.getReviewedBy(),
+                    document.getReviewedAt()
             );
         }
     }

@@ -3,12 +3,16 @@ package kz.bolashaq.documentservice.service;
 import kz.bolashaq.documentservice.dto.ApiResponse;
 import kz.bolashaq.documentservice.dto.DocumentResponse;
 import kz.bolashaq.documentservice.dto.DocumentUploadRequest;
+import kz.bolashaq.documentservice.dto.DocumentVerificationRequest;
 import kz.bolashaq.documentservice.entity.Application;
 import kz.bolashaq.documentservice.entity.Document;
+import kz.bolashaq.documentservice.entity.enums.DocumentVerificationStatus;
 import kz.bolashaq.documentservice.repository.ApplicationRepository;
 import kz.bolashaq.documentservice.repository.DocumentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,11 +28,12 @@ public class DocumentService {
 
     private final DocumentRepository documentRepository;
     private final ApplicationRepository applicationRepository;
+    private final JdbcTemplate jdbcTemplate;
     private final LocalDocumentStorageService localDocumentStorageService;
 
     @Transactional
     public DocumentResponse addDocument(UUID applicationId, UUID userId, boolean isAdmin, DocumentUploadRequest req) {
-        Application app = findAndCheckAccess(applicationId, userId, isAdmin);
+        Application app = findAndCheckApplicantMutationAccess(applicationId, userId, isAdmin);
         requireEditable(app);
 
         Document doc = Document.builder()
@@ -50,7 +55,7 @@ public class DocumentService {
             MultipartFile file,
             String typeValue
     ) {
-        Application app = findAndCheckAccess(applicationId, userId, isAdmin);
+        Application app = findAndCheckApplicantMutationAccess(applicationId, userId, isAdmin);
         requireEditable(app);
 
         if (file == null || file.isEmpty()) {
@@ -73,15 +78,15 @@ public class DocumentService {
     }
 
     @Transactional(readOnly = true)
-    public List<DocumentResponse> getDocuments(UUID applicationId, UUID userId, boolean isAdmin) {
-        findAndCheckAccess(applicationId, userId, isAdmin);
+    public List<DocumentResponse> getDocuments(UUID applicationId, UUID userId, boolean isAdmin, boolean isReviewer) {
+        findAndCheckReadAccess(applicationId, userId, isAdmin, isReviewer);
         return documentRepository.findByApplicationIdOrderByUploadedAtDesc(applicationId)
                 .stream().map(DocumentResponse::from).toList();
     }
 
     @Transactional
     public ApiResponse deleteDocument(UUID applicationId, UUID documentId, UUID userId, boolean isAdmin) {
-        Application app = findAndCheckAccess(applicationId, userId, isAdmin);
+        Application app = findAndCheckApplicantMutationAccess(applicationId, userId, isAdmin);
         requireEditable(app);
 
         Document doc = documentRepository.findByIdAndApplicationId(documentId, applicationId)
@@ -92,8 +97,14 @@ public class DocumentService {
     }
 
     @Transactional(readOnly = true)
-    public DocumentDownload downloadDocument(UUID applicationId, UUID documentId, UUID userId, boolean isAdmin) {
-        findAndCheckAccess(applicationId, userId, isAdmin);
+    public DocumentDownload downloadDocument(
+            UUID applicationId,
+            UUID documentId,
+            UUID userId,
+            boolean isAdmin,
+            boolean isReviewer
+    ) {
+        findAndCheckReadAccess(applicationId, userId, isAdmin, isReviewer);
 
         Document doc = documentRepository.findByIdAndApplicationId(documentId, applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Документ не найден"));
@@ -102,20 +113,100 @@ public class DocumentService {
         return new DocumentDownload(doc.getFileName(), storedFile.resource(), storedFile.contentType());
     }
 
+    @Transactional
+    public DocumentResponse verifyDocument(
+            UUID applicationId,
+            UUID documentId,
+            UUID currentUserId,
+            boolean isAdmin,
+            boolean isReviewer,
+            DocumentVerificationRequest request
+    ) {
+        findAndCheckReviewAccess(applicationId, currentUserId, isAdmin, isReviewer);
+
+        Document doc = documentRepository.findByIdAndApplicationId(documentId, applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Документ не найден"));
+
+        DocumentVerificationStatus status = request.getStatus();
+        String reviewComment = normalize(request.getReviewComment());
+
+        if (status == DocumentVerificationStatus.REJECTED && reviewComment == null) {
+            throw new IllegalArgumentException("Для отклонения документа нужен комментарий reviewer");
+        }
+
+        doc.setVerificationStatus(status);
+        if (status == DocumentVerificationStatus.PENDING) {
+            doc.setReviewComment(null);
+            doc.setReviewedBy(null);
+            doc.setReviewedAt(null);
+        } else {
+            doc.setReviewComment(reviewComment);
+            doc.setReviewedBy(currentUserId);
+            doc.setReviewedAt(LocalDateTime.now());
+        }
+
+        return DocumentResponse.from(documentRepository.save(doc));
+    }
+
     public boolean hasAdminRole(Authentication auth) {
         return auth != null && auth.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 
+    public boolean hasReviewerRole(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_REVIEWER".equals(authority.getAuthority()));
+    }
+
     // ─── helpers ─────────────────────────────────────────────────────────────
 
-    private Application findAndCheckAccess(UUID applicationId, UUID userId, boolean isAdmin) {
+    private Application findAndCheckApplicantMutationAccess(UUID applicationId, UUID userId, boolean isAdmin) {
         Application app = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Заявка не найдена: " + applicationId));
         if (!isAdmin && !app.getUserId().equals(userId)) {
             throw new IllegalArgumentException("Нет доступа к этой заявке");
         }
         return app;
+    }
+
+    private Application findAndCheckReadAccess(
+            UUID applicationId,
+            UUID userId,
+            boolean isAdmin,
+            boolean isReviewer
+    ) {
+        Application app = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Заявка не найдена: " + applicationId));
+
+        if (isAdmin || app.getUserId().equals(userId)) {
+            return app;
+        }
+
+        if (isReviewer && isAssignedReviewer(applicationId, userId)) {
+            return app;
+        }
+
+        throw new IllegalArgumentException("Нет доступа к этой заявке");
+    }
+
+    private void findAndCheckReviewAccess(
+            UUID applicationId,
+            UUID userId,
+            boolean isAdmin,
+            boolean isReviewer
+    ) {
+        applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Заявка не найдена: " + applicationId));
+
+        if (isAdmin) {
+            return;
+        }
+
+        if (isReviewer && isAssignedReviewer(applicationId, userId)) {
+            return;
+        }
+
+        throw new IllegalArgumentException("Только назначенный reviewer или admin может верифицировать документы");
     }
 
     private void requireEditable(Application app) {
@@ -139,6 +230,31 @@ public class DocumentService {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Неверный тип документа: " + typeValue);
         }
+    }
+
+    private boolean isAssignedReviewer(UUID applicationId, UUID userId) {
+        try {
+            Boolean assigned = jdbcTemplate.queryForObject(
+                    "select exists(select 1 from review_assignments where application_id = ? and reviewer_id = ?)",
+                    Boolean.class,
+                    applicationId,
+                    userId
+            );
+            return Boolean.TRUE.equals(assigned);
+        } catch (DataAccessException ex) {
+            throw new IllegalStateException(
+                    "Не удалось проверить назначение reviewer. Убедитесь, что review-service запущен и миграции применены.",
+                    ex
+            );
+        }
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     public record DocumentDownload(String fileName, Resource resource, String contentType) {

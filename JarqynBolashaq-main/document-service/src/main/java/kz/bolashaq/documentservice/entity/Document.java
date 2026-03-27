@@ -2,6 +2,7 @@ package kz.bolashaq.documentservice.entity;
 
 import jakarta.persistence.*;
 import kz.bolashaq.documentservice.entity.enums.DocumentType;
+import kz.bolashaq.documentservice.entity.enums.DocumentVerificationStatus;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -36,4 +37,18 @@ public class Document {
     @Column(name = "uploaded_at", nullable = false)
     @Builder.Default
     private LocalDateTime uploadedAt = LocalDateTime.now();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "verification_status", nullable = false, length = 50)
+    @Builder.Default
+    private DocumentVerificationStatus verificationStatus = DocumentVerificationStatus.PENDING;
+
+    @Column(name = "review_comment")
+    private String reviewComment;
+
+    @Column(name = "reviewed_by")
+    private UUID reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
 }
