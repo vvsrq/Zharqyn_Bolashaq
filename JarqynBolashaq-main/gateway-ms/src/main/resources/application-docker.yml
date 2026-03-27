@@ -26,6 +26,42 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/catalog-service, /v3/api-docs
 
+        - id: document-service-route
+          uri: http://document-service:8085
+          predicates:
+            - Path=/api/v1/applications/*/documents, /api/v1/applications/*/documents/**
+
+        - id: document-service-openapi
+          uri: http://document-service:8085
+          predicates:
+            - Path=/v3/api-docs/document-service
+          filters:
+            - RewritePath=/v3/api-docs/document-service, /v3/api-docs
+
+        - id: status-service-route
+          uri: http://status-service:8086
+          predicates:
+            - Path=/api/v1/applications/*/status, /api/v1/public/**
+
+        - id: status-service-openapi
+          uri: http://status-service:8086
+          predicates:
+            - Path=/v3/api-docs/status-service
+          filters:
+            - RewritePath=/v3/api-docs/status-service, /v3/api-docs
+
+        - id: application-service-route
+          uri: http://application-service:8084
+          predicates:
+            - Path=/api/v1/applications/**
+
+        - id: application-service-openapi
+          uri: http://application-service:8084
+          predicates:
+            - Path=/v3/api-docs/application-service
+          filters:
+            - RewritePath=/v3/api-docs/application-service, /v3/api-docs
+
 grpc:
   client:
     auth-service-grpc:
