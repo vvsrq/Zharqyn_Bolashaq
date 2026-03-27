@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package kz.bolashaq.grpc;
+
+option java_multiple_files = true;
+option java_package = "kz.bolashaq.authservice.grpc";
+option java_outer_classname = "AuthProto";
+
+service AuthServiceGrpc {
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
+}
+
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  bool is_valid = 1;
+  string email = 2;
+  string user_id = 3;
+  repeated string roles = 4;
+  string error_message = 5;
+}

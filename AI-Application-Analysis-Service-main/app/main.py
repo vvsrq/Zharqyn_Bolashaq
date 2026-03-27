@@ -1,0 +1,68 @@
+# app/main.py
+import asyncio
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy import text
+
+from app.core.database import get_db, engine
+from app.models.analysis import Base, AIAnalysisRecord
+from app.consumers.rmq_consumer import start_consumer
+from app.schemas.analysis import AIAnalysisResponse
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # --- Выполняется при СТАРТЕ приложения ---
+    # 1. Создаем таблицы в БД (если их нет). В проде лучше использовать Alembic!
+    async with engine.begin() as conn:
+        await conn.execute(text("CREATE SCHEMA IF NOT EXISTS ai_analysis"))
+        await conn.run_sync(Base.metadata.create_all)
+
+    # 2. Запускаем RabbitMQ консьюмер как фоновую задачу
+    consumer_task = asyncio.create_task(start_consumer())
+
+    yield  # Приложение работает...
+
+    # --- Выполняется при ОСТАНОВКЕ приложения ---
+    consumer_task.cancel()
+    await engine.dispose()
+
+
+# Инициализация FastAPI
+app = FastAPI(
+    title="Zharqyn Bolashaq AI Application Analysis Service",
+    description="Microservice for AI-assisted grant application review",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+
+@app.get("/api/v1/health")
+async def health_check():
+    """Проверка, что сервис жив (нужно для Kubernetes - Глава 7.4)"""
+    return {"status": "up and running", "service": "ai_analysis"}
+
+
+@app.get("/api/v1/analysis/{application_id}", response_model=AIAnalysisResponse)
+async def get_analysis(application_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Эндпоинт для Application Management Service (Java),
+    чтобы забрать результат анализа по ID заявки.
+    """
+    query = select(AIAnalysisRecord).where(AIAnalysisRecord.application_id == application_id)
+    result = await db.execute(query)
+    record = result.scalars().first()
+
+    if not record:
+        raise HTTPException(status_code=404, detail="Analysis record not found")
+
+    # Формируем ответ
+    return AIAnalysisResponse(
+        application_id=record.application_id,
+        analysis_data=record.structured_output if record.structured_output else {},
+        model_version=record.model_version,
+        generated_at=record.generated_at,
+        status=record.status
+    )
