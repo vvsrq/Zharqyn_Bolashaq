@@ -1,11 +1,26 @@
 # Docker Setup
 
-скопируй енв
+## Что подготовить
 
-## Запусти
+енв
 
-вщслук сщьзщыу шз -в -- игшдв
+## Запуск всего стека
 
+```bash
+docker compose up --build -d
+```
+
+## Остановка
+
+```bash
+docker compose down
+```
+
+Если нужно удалить тома Redis и Kafka:
+
+```bash
+docker compose down -v
+```
 
 ## Основные адреса
 
@@ -16,15 +31,17 @@
 - Application Service: `http://localhost:8084/swagger-ui.html`
 - Document Service: `http://localhost:8085/swagger-ui.html`
 - Status Service: `http://localhost:8086/swagger-ui.html`
+- Admin Service: `http://localhost:8087/swagger-ui.html`
 
 ## Что поднимается
 
-- gateway-ms
-- auth-service
-- notification-service
-- catalog-service
-- application-service
-- document-service
-- status-service
-- redis
-- kafka
+- `gateway-ms`
+- `auth-service`
+- `notification-service`
+- `catalog-service`
+- `application-service`
+- `document-service`
+- `status-service`
+- `admin-service`
+- `redis`
+- `kafka`

@@ -62,6 +62,18 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/application-service, /v3/api-docs
 
+        - id: admin-service-route
+          uri: http://admin-service:8087
+          predicates:
+            - Path=/api/v1/admin/**
+
+        - id: admin-service-openapi
+          uri: http://admin-service:8087
+          predicates:
+            - Path=/v3/api-docs/admin-service
+          filters:
+            - RewritePath=/v3/api-docs/admin-service, /v3/api-docs
+
 grpc:
   client:
     auth-service-grpc:

@@ -190,6 +190,28 @@ services:
       retries: 15
       start_period: 30s
 
+  admin-service:
+    <<: *service-defaults
+    build:
+      <<: *build-defaults
+      args:
+        SERVICE_PATH: admin-service
+    ports:
+      - "8087:8087"
+    environment:
+      <<: [*db-env, *secured-service-env]
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8087'"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
   gateway-ms:
     <<: *service-defaults
     build:
@@ -211,6 +233,8 @@ services:
       document-service:
         condition: service_healthy
       status-service:
+        condition: service_healthy
+      admin-service:
         condition: service_healthy
 
 volumes:

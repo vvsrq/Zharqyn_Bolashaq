@@ -70,6 +70,18 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/application-service, /v3/api-docs
 
+        - id: admin-service-route
+          uri: http://localhost:8087
+          predicates:
+            - Path=/api/v1/admin/**
+
+        - id: admin-service-openapi
+          uri: http://localhost:8087
+          predicates:
+            - Path=/v3/api-docs/admin-service
+          filters:
+            - RewritePath=/v3/api-docs/admin-service, /v3/api-docs
+
 grpc:
   client:
     auth-service-grpc:
@@ -90,6 +102,8 @@ springdoc:
         url: /v3/api-docs/document-service
       - name: Status Service
         url: /v3/api-docs/status-service
+      - name: Admin Service
+        url: /v3/api-docs/admin-service
 
 logging:
   level:
