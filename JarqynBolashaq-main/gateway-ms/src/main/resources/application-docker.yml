@@ -74,8 +74,39 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/admin-service, /v3/api-docs
 
+        - id: review-service-route
+          uri: http://review-service:8088
+          predicates:
+            - Path=/api/v1/reviews/**
+
+        - id: review-service-openapi
+          uri: http://review-service:8088
+          predicates:
+            - Path=/v3/api-docs/review-service
+          filters:
+            - RewritePath=/v3/api-docs/review-service, /v3/api-docs
+
 grpc:
   client:
     auth-service-grpc:
       address: 'static://auth-service:9091'
       negotiation-type: plaintext
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Auth Service
+        url: /v3/api-docs/auth-service
+      - name: Catalog Service
+        url: /v3/api-docs/catalog-service
+      - name: Application Service
+        url: /v3/api-docs/application-service
+      - name: Document Service
+        url: /v3/api-docs/document-service
+      - name: Status Service
+        url: /v3/api-docs/status-service
+      - name: Admin Service
+        url: /v3/api-docs/admin-service
+      - name: Review Service
+        url: /v3/api-docs/review-service

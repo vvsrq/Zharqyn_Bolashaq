@@ -9,10 +9,14 @@ import kz.bolashaq.documentservice.dto.DocumentResponse;
 import kz.bolashaq.documentservice.dto.DocumentUploadRequest;
 import kz.bolashaq.documentservice.service.DocumentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -26,14 +30,25 @@ public class DocumentController {
 
     private final DocumentService documentService;
 
-    @Operation(summary = "Загрузить документ к заявке")
-    @PostMapping
+    @Operation(summary = "Добавить документ к заявке по внешнему URL")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<DocumentResponse> upload(
             @PathVariable UUID applicationId,
             @Valid @RequestBody DocumentUploadRequest request,
             Authentication auth) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(documentService.addDocument(applicationId, extractUserId(auth), request));
+                .body(documentService.addDocument(applicationId, extractUserId(auth), isAdmin(auth), request));
+    }
+
+    @Operation(summary = "Загрузить файл документа")
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DocumentResponse> uploadFile(
+            @PathVariable UUID applicationId,
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("type") String type,
+            Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(documentService.uploadDocument(applicationId, extractUserId(auth), isAdmin(auth), file, type));
     }
 
     @Operation(summary = "Список документов заявки")
@@ -42,7 +57,26 @@ public class DocumentController {
             @PathVariable UUID applicationId,
             Authentication auth) {
         return ResponseEntity.ok(
-                documentService.getDocuments(applicationId, extractUserId(auth)));
+                documentService.getDocuments(applicationId, extractUserId(auth), isAdmin(auth)));
+    }
+
+    @Operation(summary = "Скачать документ")
+    @GetMapping("/{documentId}/download")
+    public ResponseEntity<Resource> download(
+            @PathVariable UUID applicationId,
+            @PathVariable UUID documentId,
+            Authentication auth) {
+        DocumentService.DocumentDownload download = documentService.downloadDocument(
+                applicationId,
+                documentId,
+                extractUserId(auth),
+                isAdmin(auth)
+        );
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(download.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + download.fileName() + "\"")
+                .body(download.resource());
     }
 
     @Operation(summary = "Удалить документ из заявки")
@@ -52,10 +86,14 @@ public class DocumentController {
             @PathVariable UUID documentId,
             Authentication auth) {
         return ResponseEntity.ok(
-                documentService.deleteDocument(applicationId, documentId, extractUserId(auth)));
+                documentService.deleteDocument(applicationId, documentId, extractUserId(auth), isAdmin(auth)));
     }
 
     private UUID extractUserId(Authentication auth) {
         return UUID.fromString(auth.getName());
+    }
+
+    private boolean isAdmin(Authentication auth) {
+        return documentService.hasAdminRole(auth);
     }
 }

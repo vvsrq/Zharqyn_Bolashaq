@@ -1,9 +1,16 @@
 server:
   port: 8085
+  tomcat:
+    max-swallow-size: ${SERVER_TOMCAT_MAX_SWALLOW_SIZE:25MB}
 
 spring:
   application:
     name: document-service
+
+  servlet:
+    multipart:
+      max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:20MB}
+      max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:25MB}
 
   datasource:
     url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0
@@ -34,6 +41,8 @@ jwt:
 
 app:
   internal-secret: secret000
+  documents:
+    storage-path: ./uploads/documents
 
 logging:
   pattern:

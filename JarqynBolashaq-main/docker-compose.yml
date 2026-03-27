@@ -160,6 +160,12 @@ services:
       - "8085:8085"
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env]
+      APP_DOCUMENTS_STORAGE_PATH: /data/documents
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 20MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 25MB
+      SERVER_TOMCAT_MAX_SWALLOW_SIZE: 25MB
+    volumes:
+      - documents-data:/data/documents
     depends_on:
       application-service:
         condition: service_healthy
@@ -212,6 +218,28 @@ services:
       retries: 15
       start_period: 30s
 
+  review-service:
+    <<: *service-defaults
+    build:
+      <<: *build-defaults
+      args:
+        SERVICE_PATH: review-service
+    ports:
+      - "8088:8088"
+    environment:
+      <<: [*db-env, *liquibase-env, *secured-service-env]
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      application-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8088'"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
   gateway-ms:
     <<: *service-defaults
     build:
@@ -236,10 +264,13 @@ services:
         condition: service_healthy
       admin-service:
         condition: service_healthy
+      review-service:
+        condition: service_healthy
 
 volumes:
   redis-data:
   kafka-data:
+  documents-data:
 
 networks:
   bolashaq-network:

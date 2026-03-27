@@ -32,6 +32,7 @@ docker compose down -v
 - Document Service: `http://localhost:8085/swagger-ui.html`
 - Status Service: `http://localhost:8086/swagger-ui.html`
 - Admin Service: `http://localhost:8087/swagger-ui.html`
+- Review Service: `http://localhost:8088/swagger-ui.html`
 
 ## Что поднимается
 
@@ -43,5 +44,6 @@ docker compose down -v
 - `document-service`
 - `status-service`
 - `admin-service`
+- `review-service`
 - `redis`
 - `kafka`
