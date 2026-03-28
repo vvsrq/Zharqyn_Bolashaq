@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { adminApi } from '@/api/admin';
 import { StatusBadge, Spinner, Pagination } from '@/components/ui';
 import type { AdminApplicationListItem, ApplicationStatus, PaginatedResponse } from '@/types';
-import { Search, Filter, Eye } from 'lucide-react';
+import { Search, Filter, Eye, Activity } from 'lucide-react';
 import { formatDate, STATUS_LABELS } from '@/utils/helpers';
 import toast from 'react-hot-toast';
 
@@ -48,8 +48,16 @@ export function AdminApplicationsPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="font-display text-3xl text-surface-900">Управление заявками</h1>
-        <p className="mt-1 text-surface-500">Просмотр и обработка заявок абитуриентов</p>
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="font-display text-3xl text-surface-900">Управление заявками</h1>
+            <p className="mt-1 text-surface-500">Просмотр, review routing и обработка заявок абитуриентов</p>
+          </div>
+          <Link to="/admin/monitoring" className="btn-secondary">
+            <Activity className="h-4 w-4" />
+            Мониторинг
+          </Link>
+        </div>
       </div>
 
       {/* Filters */}

@@ -3,9 +3,14 @@ import type {
   AchievementCategory,
   AchievementLevel,
   AchievementResult,
+  AlertSeverity,
+  AlertStatus,
   ApplicationStatus,
+  ComplianceStatus,
   DocumentType,
   DocumentVerificationStatus,
+  RecipientMonitoringStatus,
+  ReviewRecommendation,
 } from '@/types';
 
 export function cn(...inputs: ClassValue[]) {
@@ -51,6 +56,68 @@ export const DOCUMENT_VERIFICATION_COLORS: Record<DocumentVerificationStatus, st
   PENDING: 'bg-amber-100 text-amber-800',
   APPROVED: 'bg-emerald-100 text-emerald-800',
   REJECTED: 'bg-red-100 text-red-800',
+};
+
+export const REVIEW_RECOMMENDATION_LABELS: Record<ReviewRecommendation, string> = {
+  APPROVE: 'Рекомендовать к одобрению',
+  REJECT: 'Рекомендовать отклонение',
+  REQUEST_DOCUMENTS: 'Запросить документы',
+};
+
+export const REVIEW_RECOMMENDATION_COLORS: Record<ReviewRecommendation, string> = {
+  APPROVE: 'bg-emerald-100 text-emerald-800',
+  REJECT: 'bg-red-100 text-red-800',
+  REQUEST_DOCUMENTS: 'bg-amber-100 text-amber-800',
+};
+
+export const MONITORING_STATUS_LABELS: Record<RecipientMonitoringStatus, string> = {
+  ACTIVE: 'Активен',
+  ON_HOLD: 'На паузе',
+  COMPLETED: 'Завершён',
+  TERMINATED: 'Прекращён',
+};
+
+export const MONITORING_STATUS_COLORS: Record<RecipientMonitoringStatus, string> = {
+  ACTIVE: 'bg-emerald-100 text-emerald-800',
+  ON_HOLD: 'bg-amber-100 text-amber-800',
+  COMPLETED: 'bg-cyan-100 text-cyan-800',
+  TERMINATED: 'bg-red-100 text-red-800',
+};
+
+export const COMPLIANCE_STATUS_LABELS: Record<ComplianceStatus, string> = {
+  ON_TRACK: 'В норме',
+  WARNING: 'Есть риски',
+  NON_COMPLIANT: 'Не соответствует',
+};
+
+export const COMPLIANCE_STATUS_COLORS: Record<ComplianceStatus, string> = {
+  ON_TRACK: 'bg-emerald-100 text-emerald-800',
+  WARNING: 'bg-amber-100 text-amber-800',
+  NON_COMPLIANT: 'bg-red-100 text-red-800',
+};
+
+export const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
+  OPEN: 'Открыт',
+  ACKNOWLEDGED: 'В работе',
+  RESOLVED: 'Закрыт',
+};
+
+export const ALERT_STATUS_COLORS: Record<AlertStatus, string> = {
+  OPEN: 'bg-red-100 text-red-800',
+  ACKNOWLEDGED: 'bg-amber-100 text-amber-800',
+  RESOLVED: 'bg-emerald-100 text-emerald-800',
+};
+
+export const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  INFO: 'Info',
+  WARNING: 'Warning',
+  CRITICAL: 'Critical',
+};
+
+export const ALERT_SEVERITY_COLORS: Record<AlertSeverity, string> = {
+  INFO: 'bg-cyan-100 text-cyan-800',
+  WARNING: 'bg-amber-100 text-amber-800',
+  CRITICAL: 'bg-red-100 text-red-800',
 };
 
 export const ACHIEVEMENT_CATEGORY_LABELS: Record<AchievementCategory, string> = {
@@ -103,6 +170,17 @@ export function formatDateTime(dateStr: string | null): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+export function formatNumber(value: number | null | undefined, digits = 2): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+
+  return new Intl.NumberFormat('ru-RU', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 export function downloadBlob(blob: Blob, fileName: string) {

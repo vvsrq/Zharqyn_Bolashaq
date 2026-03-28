@@ -2,6 +2,7 @@ import { api } from './client';
 import type {
   ApplicationDocument,
   AddDocumentRequest,
+  DocumentVerificationStatus,
   StatusMessageResponse,
 } from '@/types';
 
@@ -55,6 +56,17 @@ export const documentsApi = {
       {
         responseType: 'blob',
       }
+    );
+  },
+
+  verifyDocument(
+    applicationId: string,
+    documentId: string,
+    data: { status: DocumentVerificationStatus; reviewComment?: string }
+  ) {
+    return api.patch<ApplicationDocument>(
+      `/applications/${applicationId}/documents/${documentId}/verification`,
+      data
     );
   },
 };

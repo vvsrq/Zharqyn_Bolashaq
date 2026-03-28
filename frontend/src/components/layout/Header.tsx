@@ -1,27 +1,54 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/helpers';
 import { GraduationCap, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
+import { getHomeRoute, hasRole } from '@/utils/auth';
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isAuthenticated, user } = useAuthStore();
-  const { logout } = useAuth();
+  const { logout, fetchUser } = useAuth();
   const location = useLocation();
 
   const isLanding = location.pathname === '/';
+  const isAdmin = hasRole(user, 'ADMIN');
+  const isReviewer = hasRole(user, 'REVIEWER') || isAdmin;
+  const homeRoute = getHomeRoute(user);
+
+  useEffect(() => {
+    if (isAuthenticated && !user) {
+      void fetchUser();
+    }
+  }, [fetchUser, isAuthenticated, user]);
 
   const navLinks = isAuthenticated
     ? [
-        { to: '/dashboard', label: 'Кабинет' },
+        ...(isAdmin ? [
+          { to: '/admin', label: 'Админ заявки', match: '/admin' },
+          { to: '/admin/monitoring', label: 'Мониторинг', match: '/admin/monitoring' },
+        ] : []),
+        ...(isReviewer ? [{ to: '/review', label: 'Review', match: '/review' }] : []),
+        { to: '/dashboard', label: 'Кабинет', match: '/dashboard' },
         { to: '/catalog', label: 'Каталог программ' },
       ]
     : [
         { to: '/catalog', label: 'Каталог программ' },
         { to: '/check-status', label: 'Проверить статус' },
       ];
+
+  const isLinkActive = (to: string, match?: string) => {
+    if (location.pathname === to) {
+      return true;
+    }
+
+    if (!match) {
+      return false;
+    }
+
+    return location.pathname.startsWith(`${match}/`);
+  };
 
   return (
     <header
@@ -65,8 +92,8 @@ export function Header() {
               key={link.to}
               to={link.to}
               className={cn(
-                'rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-                location.pathname === link.to
+                  'rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+                isLinkActive(link.to, link.match)
                   ? isLanding
                     ? 'bg-white/10 text-white'
                     : 'bg-brand-50 text-brand-700'
@@ -84,14 +111,20 @@ export function Header() {
         <div className="hidden items-center gap-3 md:flex">
           {isAuthenticated ? (
             <>
-              {user?.role === 'ADMIN' && (
-                <Link to="/admin" className="btn-ghost text-xs">
+              {isAdmin && (
+                <Link to={isAdmin ? '/admin' : '/review'} className="btn-ghost text-xs">
                   <LayoutDashboard className="h-4 w-4" />
-                  Админ
+                  {isAdmin ? 'Админ' : 'Review'}
+                </Link>
+              )}
+              {!isAdmin && isReviewer && (
+                <Link to="/review" className="btn-ghost text-xs">
+                  <LayoutDashboard className="h-4 w-4" />
+                  Review
                 </Link>
               )}
               <Link
-                to="/dashboard"
+                to={homeRoute}
                 className={cn(
                   'flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
                   isLanding

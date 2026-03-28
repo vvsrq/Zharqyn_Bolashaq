@@ -2,6 +2,9 @@ import { Outlet, Navigate } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { useAuthStore } from '@/store/authStore';
+import type { AppRole } from '@/types';
+import { PageLoader } from '@/components/ui';
+import { getHomeRoute, hasRole } from '@/utils/auth';
 
 export function MainLayout() {
   return (
@@ -51,9 +54,28 @@ export function ProtectedRoute() {
 }
 
 export function GuestRoute() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { isAuthenticated, user } = useAuthStore();
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getHomeRoute(user)} replace />;
   }
+  return <Outlet />;
+}
+
+export function RoleRoute({ allowedRoles }: { allowedRoles: AppRole[] }) {
+  const { isAuthenticated, user } = useAuthStore();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!user) {
+    return <PageLoader />;
+  }
+
+  const isAllowed = allowedRoles.some((role) => hasRole(user, role));
+  if (!isAllowed) {
+    return <Navigate to={getHomeRoute(user)} replace />;
+  }
+
   return <Outlet />;
 }

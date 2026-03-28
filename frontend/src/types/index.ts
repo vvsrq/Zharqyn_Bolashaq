@@ -9,6 +9,8 @@ export type ApplicationStatus =
   | 'REJECTED'
   | 'WAITING_DOCUMENTS';
 
+export type AppRole = 'USER' | 'ADMIN' | 'REVIEWER';
+
 export type DocumentType =
   | 'ID_CARD'
   | 'CERTIFICATE'
@@ -69,7 +71,8 @@ export interface User {
   firstName: string;
   lastName: string;
   iin: string;
-  role?: string;
+  role?: AppRole;
+  roles?: string[];
 }
 
 // ==================== Application ====================
@@ -271,4 +274,234 @@ export interface AdminApplicationsParams {
 export interface AssignRoleRequest {
   email: string;
   roleName: string;
+}
+
+// ==================== Review ====================
+
+export type ReviewRecommendation = 'APPROVE' | 'REJECT' | 'REQUEST_DOCUMENTS';
+
+export interface ReviewApplicationListItem {
+  applicationId: string;
+  applicantName: string | null;
+  iin: string;
+  userEmail: string;
+  status: ApplicationStatus;
+  submittedAt: string | null;
+  assignedAt: string;
+  recommendation?: ReviewRecommendation | null;
+}
+
+export interface ReviewDocumentSummary {
+  totalDocuments: number;
+  approvedDocuments: number;
+  rejectedDocuments: number;
+  pendingDocuments: number;
+  canApprove: boolean;
+  shouldRequestDocuments: boolean;
+}
+
+export interface AiAnalysisData {
+  summary?: string | null;
+  extractedAchievements: string[];
+  statedGoals?: string | null;
+  missingInformationFlags: string[];
+  consistencyWarnings: string[];
+  reviewerSupportNotes?: string | null;
+}
+
+export interface AiAnalysisDetail {
+  status: string;
+  modelVersion?: string | null;
+  generatedAt?: string | null;
+  analysisData?: AiAnalysisData | null;
+  errorMessage?: string | null;
+}
+
+export interface ReviewAssignmentDetail {
+  id: string;
+  applicationId: string;
+  reviewerId: string;
+  reviewerEmail: string;
+  assignedBy: string;
+  assignedAt: string;
+}
+
+export interface ReviewScoreDetail {
+  id?: string;
+  criterionCode: string;
+  score: number;
+  note?: string | null;
+}
+
+export interface ReviewAssessmentDetail {
+  id: string;
+  applicationId: string;
+  reviewerId: string;
+  recommendation: ReviewRecommendation;
+  justification: string;
+  aiOverrideNote?: string | null;
+  finalStatus?: ApplicationStatus | null;
+  finalComment?: string | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  scores: ReviewScoreDetail[];
+}
+
+export interface ReviewWorkspaceApplication extends Application {
+  applicantName?: string | null;
+}
+
+export interface ReviewWorkspace {
+  application: ReviewWorkspaceApplication;
+  documents: ApplicationDocument[];
+  documentSummary: ReviewDocumentSummary;
+  assignment?: ReviewAssignmentDetail | null;
+  assessment?: ReviewAssessmentDetail | null;
+  aiAnalysis?: AiAnalysisDetail | null;
+}
+
+export interface ReviewAssessmentRequestPayload {
+  recommendation: ReviewRecommendation;
+  justification: string;
+  aiOverrideNote?: string;
+  scores: Array<{
+    criterionCode: string;
+    score: number;
+    note?: string;
+  }>;
+}
+
+export interface ReviewDecisionRequestPayload {
+  status: ApplicationStatus;
+  comment?: string;
+}
+
+export interface AssignReviewerPayload {
+  reviewerEmail: string;
+}
+
+// ==================== Monitoring ====================
+
+export type RecipientMonitoringStatus = 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'TERMINATED';
+export type ComplianceStatus = 'ON_TRACK' | 'WARNING' | 'NON_COMPLIANT';
+export type AlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+export type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+
+export interface MonitoringDashboardSummary {
+  activeRecipients: number;
+  onHoldRecipients: number;
+  completedRecipients: number;
+  terminatedRecipients: number;
+  onTrackRecipients: number;
+  warningRecipients: number;
+  nonCompliantRecipients: number;
+  openAlerts: number;
+  criticalOpenAlerts: number;
+}
+
+export interface MonitoringRecipientListItem {
+  id: string;
+  applicationId: string;
+  applicantName: string;
+  userEmail: string;
+  iin: string;
+  institutionName: string;
+  specialization: string;
+  grantPeriodLabel: string;
+  grantStartDate?: string | null;
+  grantEndDate?: string | null;
+  status: RecipientMonitoringStatus;
+  currentComplianceStatus: ComplianceStatus;
+  latestPeriodLabel?: string | null;
+  latestRecordedGpa?: number | null;
+  openAlerts: number;
+  activatedAt: string;
+  updatedAt: string;
+}
+
+export interface MonitoringAcademicPeriod {
+  id: string;
+  periodCode: string;
+  periodLabel: string;
+  gpa?: number | null;
+  creditsCompleted?: number | null;
+  attendanceRate?: number | null;
+  complianceStatus?: ComplianceStatus | null;
+  supportNote?: string | null;
+  reportedBy?: string | null;
+  reportedAt?: string | null;
+}
+
+export interface MonitoringAlert {
+  id: string;
+  academicPeriodId?: string | null;
+  severity: AlertSeverity;
+  status: AlertStatus;
+  title: string;
+  message: string;
+  thresholdValue?: number | null;
+  observedValue?: number | null;
+  actionNote?: string | null;
+  triggeredAt: string;
+  acknowledgedBy?: string | null;
+  acknowledgedAt?: string | null;
+  resolvedBy?: string | null;
+  resolvedAt?: string | null;
+}
+
+export interface MonitoringRecipient {
+  id: string;
+  applicationId: string;
+  recipientUserId: string;
+  applicantName: string;
+  userEmail: string;
+  iin: string;
+  institutionName: string;
+  specialization: string;
+  grantPeriodLabel: string;
+  grantStartDate?: string | null;
+  grantEndDate?: string | null;
+  minimumGpa: number;
+  status: RecipientMonitoringStatus;
+  currentComplianceStatus: ComplianceStatus;
+  latestPeriodLabel?: string | null;
+  latestRecordedGpa?: number | null;
+  notes?: string | null;
+  activatedBy: string;
+  activatedAt: string;
+  updatedAt: string;
+  periods: MonitoringAcademicPeriod[];
+  alerts: MonitoringAlert[];
+}
+
+export interface ActivateMonitoringRecipientRequest {
+  institutionName: string;
+  specialization: string;
+  grantPeriodLabel: string;
+  grantStartDate?: string;
+  grantEndDate?: string;
+  minimumGpa?: number;
+  notes?: string;
+}
+
+export interface MonitoringRecipientsParams {
+  status?: RecipientMonitoringStatus;
+  complianceStatus?: ComplianceStatus;
+}
+
+export interface UpsertAcademicPeriodRequest {
+  periodCode: string;
+  periodLabel: string;
+  gpa?: number;
+  creditsCompleted?: number;
+  attendanceRate?: number;
+  complianceStatus?: ComplianceStatus;
+  supportNote?: string;
+}
+
+export interface UpdateMonitoringAlertRequest {
+  status: AlertStatus;
+  actionNote?: string;
 }

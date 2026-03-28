@@ -1,57 +1,150 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { adminApi } from '@/api/admin';
 import { documentsApi } from '@/api/documents';
-import { StatusBadge, PageLoader, Spinner } from '@/components/ui';
-import type { Application, ApplicationDocument, ApplicationStatus } from '@/types';
-import { ArrowLeft, FileText, Download, MessageSquare, RefreshCw } from 'lucide-react';
+import { monitoringApi } from '@/api/monitoring';
+import { reviewApi } from '@/api/review';
+import { AiAnalysisCard } from '@/components/review/AiAnalysisCard';
+import { Modal, PageLoader, Spinner, StatusBadge } from '@/components/ui';
+import type {
+  ActivateMonitoringRecipientRequest,
+  Application,
+  ApplicationDocument,
+  ApplicationStatus,
+  MonitoringRecipient,
+  ReviewWorkspace,
+} from '@/types';
 import {
   ACHIEVEMENT_CATEGORY_LABELS,
   ACHIEVEMENT_LEVEL_LABELS,
   ACHIEVEMENT_RESULT_LABELS,
+  COMPLIANCE_STATUS_COLORS,
+  COMPLIANCE_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
   DOCUMENT_VERIFICATION_COLORS,
   DOCUMENT_VERIFICATION_LABELS,
+  MONITORING_STATUS_COLORS,
+  MONITORING_STATUS_LABELS,
+  REVIEW_RECOMMENDATION_COLORS,
+  REVIEW_RECOMMENDATION_LABELS,
   STATUS_LABELS,
   downloadBlob,
   formatDateTime,
+  formatNumber,
 } from '@/utils/helpers';
+import {
+  Activity,
+  ArrowLeft,
+  BrainCircuit,
+  Download,
+  FileText,
+  MessageSquare,
+  RefreshCw,
+  Save,
+  UserRoundSearch,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const ALL_STATUSES: ApplicationStatus[] = [
-  'DRAFT', 'SUBMITTED', 'ENT_VERIFIED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'WAITING_DOCUMENTS',
+  'DRAFT',
+  'SUBMITTED',
+  'ENT_VERIFIED',
+  'UNDER_REVIEW',
+  'APPROVED',
+  'REJECTED',
+  'WAITING_DOCUMENTS',
 ];
+
+const emptyMonitoringForm: ActivateMonitoringRecipientRequest = {
+  institutionName: '',
+  specialization: '',
+  grantPeriodLabel: '',
+  grantStartDate: '',
+  grantEndDate: '',
+  minimumGpa: 2.67,
+  notes: '',
+};
 
 export function AdminApplicationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [application, setApplication] = useState<Application | null>(null);
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
+  const [reviewWorkspace, setReviewWorkspace] = useState<ReviewWorkspace | null>(null);
+  const [monitoringRecipient, setMonitoringRecipient] = useState<MonitoringRecipient | null>(null);
   const [loading, setLoading] = useState(true);
   const [newStatus, setNewStatus] = useState<ApplicationStatus | ''>('');
   const [comment, setComment] = useState('');
+  const [reviewerEmail, setReviewerEmail] = useState('');
   const [saving, setSaving] = useState(false);
+  const [assigningReviewer, setAssigningReviewer] = useState(false);
+  const [isMonitoringModalOpen, setIsMonitoringModalOpen] = useState(false);
+  const [activatingMonitoring, setActivatingMonitoring] = useState(false);
+  const [monitoringForm, setMonitoringForm] = useState<ActivateMonitoringRecipientRequest>(emptyMonitoringForm);
 
   useEffect(() => {
-    if (!id) return;
-    Promise.all([
-      adminApi.getApplicationDetails(id),
-      documentsApi.getDocuments(id),
-    ])
-      .then(([appRes, docsRes]) => {
-        setApplication(appRes.data);
-        setDocuments(docsRes.data);
-        setNewStatus(appRes.data.status);
-      })
-      .catch(() => toast.error('Не удалось загрузить заявку'))
-      .finally(() => setLoading(false));
+    if (!id) {
+      return;
+    }
+
+    void loadData(id);
   }, [id]);
 
+  const loadData = async (applicationId: string) => {
+    setLoading(true);
+    try {
+      const [appRes, docsRes] = await Promise.all([
+        adminApi.getApplicationDetails(applicationId),
+        documentsApi.getDocuments(applicationId),
+      ]);
+      setApplication(appRes.data);
+      setDocuments(docsRes.data);
+      setNewStatus(appRes.data.status);
+
+      await Promise.allSettled([
+        loadReviewWorkspace(applicationId),
+        loadMonitoringRecipient(applicationId),
+      ]);
+    } catch {
+      toast.error('Не удалось загрузить заявку');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadReviewWorkspace = async (applicationId: string) => {
+    try {
+      const { data } = await reviewApi.getWorkspace(applicationId);
+      setReviewWorkspace(data);
+      setReviewerEmail(data.assignment?.reviewerEmail || '');
+    } catch (err: any) {
+      if (![403, 404, 503].includes(err?.response?.status)) {
+        toast.error('Не удалось загрузить review context');
+      }
+      setReviewWorkspace(null);
+    }
+  };
+
+  const loadMonitoringRecipient = async (applicationId: string) => {
+    try {
+      const { data } = await monitoringApi.getRecipient(applicationId);
+      setMonitoringRecipient(data);
+    } catch (err: any) {
+      if (err?.response?.status !== 404 && err?.response?.status !== 503) {
+        toast.error('Не удалось загрузить monitoring context');
+      }
+      setMonitoringRecipient(null);
+    }
+  };
+
   const handleStatusChange = async () => {
-    if (!id || !newStatus) return;
+    if (!id || !newStatus) {
+      return;
+    }
+
     setSaving(true);
     try {
       await adminApi.updateApplicationStatus(id, newStatus);
-      setApplication((prev) => prev ? { ...prev, status: newStatus } : prev);
+      setApplication((prev) => (prev ? { ...prev, status: newStatus } : prev));
       toast.success('Статус обновлён');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Ошибка обновления статуса');
@@ -61,11 +154,14 @@ export function AdminApplicationDetailPage() {
   };
 
   const handleAddComment = async () => {
-    if (!id || !comment.trim()) return;
+    if (!id || !comment.trim()) {
+      return;
+    }
+
     setSaving(true);
     try {
       await adminApi.addApplicationComment(id, comment);
-      setApplication((prev) => prev ? { ...prev, comment } : prev);
+      setApplication((prev) => (prev ? { ...prev, comment } : prev));
       toast.success('Комментарий добавлен');
       setComment('');
     } catch (err: any) {
@@ -75,7 +171,53 @@ export function AdminApplicationDetailPage() {
     }
   };
 
-  if (loading || !application) return <PageLoader />;
+  const handleAssignReviewer = async () => {
+    if (!id || !reviewerEmail.trim()) {
+      return;
+    }
+
+    setAssigningReviewer(true);
+    try {
+      await reviewApi.assignReviewer(id, { reviewerEmail: reviewerEmail.trim() });
+      toast.success('Reviewer назначен');
+      await loadReviewWorkspace(id);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Не удалось назначить reviewer');
+    } finally {
+      setAssigningReviewer(false);
+    }
+  };
+
+  const handleActivateMonitoring = async () => {
+    if (!id) {
+      return;
+    }
+
+    setActivatingMonitoring(true);
+    try {
+      const { data } = await monitoringApi.activateRecipient(id, {
+        institutionName: monitoringForm.institutionName.trim(),
+        specialization: monitoringForm.specialization.trim(),
+        grantPeriodLabel: monitoringForm.grantPeriodLabel.trim(),
+        grantStartDate: monitoringForm.grantStartDate || undefined,
+        grantEndDate: monitoringForm.grantEndDate || undefined,
+        minimumGpa: monitoringForm.minimumGpa,
+        notes: monitoringForm.notes?.trim() || undefined,
+      });
+      setMonitoringRecipient(data);
+      setMonitoringForm(emptyMonitoringForm);
+      setIsMonitoringModalOpen(false);
+      toast.success('Мониторинг активирован');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Не удалось активировать мониторинг');
+    } finally {
+      setActivatingMonitoring(false);
+    }
+  };
+
+  if (loading || !application) {
+    return <PageLoader />;
+  }
 
   const pd = application.personalData;
   const ed = application.education;
@@ -104,22 +246,26 @@ export function AdminApplicationDetailPage() {
         К списку заявок
       </Link>
 
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="font-display text-3xl text-surface-900">
             Заявка #{application.id.slice(0, 8)}
           </h1>
           <p className="mt-1 text-sm text-surface-500">
-            {application.userEmail} | Создана: {formatDateTime(application.createdAt)}
+            {application.userEmail} • Создана: {formatDateTime(application.createdAt)}
           </p>
         </div>
-        <StatusBadge status={application.status} />
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge status={application.status} />
+          <Link to={`/review/applications/${application.id}`} className="btn-secondary">
+            <UserRoundSearch className="h-4 w-4" />
+            Review workspace
+          </Link>
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Main content - 2 cols */}
-        <div className="space-y-6 lg:col-span-2">
-          {/* Personal Data */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
+        <div className="space-y-6">
           <div className="card">
             <h3 className="mb-4 font-display text-xl text-surface-800">Личные данные</h3>
             {pd ? (
@@ -138,7 +284,6 @@ export function AdminApplicationDetailPage() {
             )}
           </div>
 
-          {/* Education */}
           <div className="card">
             <h3 className="mb-4 font-display text-xl text-surface-800">Образование</h3>
             {ed ? (
@@ -146,10 +291,7 @@ export function AdminApplicationDetailPage() {
                 <div><dt className="text-surface-500">Школа</dt><dd className="font-medium">{ed.schoolName}</dd></div>
                 <div><dt className="text-surface-500">Год выпуска</dt><dd>{ed.graduationYear}</dd></div>
                 <div><dt className="text-surface-500">GPA</dt><dd>{ed.gpa}/5</dd></div>
-                <div>
-                  <dt className="text-surface-500">Балл ЕНТ</dt>
-                  <dd className="font-mono text-lg font-bold text-brand-600">{ed.entScore}/140</dd>
-                </div>
+                <div><dt className="text-surface-500">Балл ЕНТ</dt><dd className="font-mono text-lg font-bold text-brand-600">{ed.entScore}/140</dd></div>
                 <div><dt className="text-surface-500">Сертификат ЕНТ</dt><dd className="font-mono">{ed.entCertificateNum}</dd></div>
                 <div><dt className="text-surface-500">Профиль</dt><dd>{ed.entProfile}</dd></div>
               </dl>
@@ -158,7 +300,6 @@ export function AdminApplicationDetailPage() {
             )}
           </div>
 
-          {/* Preferences */}
           {application.preferences && application.preferences.length > 0 && (
             <div className="card">
               <h3 className="mb-4 font-display text-xl text-surface-800">Приоритеты</h3>
@@ -166,8 +307,8 @@ export function AdminApplicationDetailPage() {
                 {application.preferences.map((p) => (
                   <div key={p.priority} className="rounded-xl bg-surface-50 p-4 text-sm">
                     <span className="mr-3 font-bold text-brand-600">#{p.priority}</span>
-                    Программа: <span className="font-mono">{p.programId.slice(0, 12)}...</span> | 
-                    ВУЗ: <span className="font-mono">{p.universityId.slice(0, 12)}...</span>
+                    Программа: <span className="font-mono">{p.programId.slice(0, 12)}...</span> • ВУЗ:{' '}
+                    <span className="font-mono">{p.universityId.slice(0, 12)}...</span>
                   </div>
                 ))}
               </div>
@@ -216,9 +357,7 @@ export function AdminApplicationDetailPage() {
                             <div>
                               <p className="text-sm font-medium text-surface-800">{doc.fileName}</p>
                               <div className="mt-1 flex flex-wrap items-center gap-2">
-                                <span className="text-xs text-surface-500">
-                                  {DOCUMENT_TYPE_LABELS[doc.type]}
-                                </span>
+                                <span className="text-xs text-surface-500">{DOCUMENT_TYPE_LABELS[doc.type]}</span>
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                     DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']
@@ -232,7 +371,7 @@ export function AdminApplicationDetailPage() {
                               )}
                             </div>
                             <button
-                              onClick={() => handleDownload(doc)}
+                              onClick={() => void handleDownload(doc)}
                               className="text-brand-600 transition-colors hover:text-brand-700"
                             >
                               <Download className="h-4 w-4" />
@@ -267,7 +406,8 @@ export function AdminApplicationDetailPage() {
             </div>
           </div>
 
-          {/* Documents */}
+          <AiAnalysisCard aiAnalysis={reviewWorkspace?.aiAnalysis} compact />
+
           {generalDocuments.length > 0 && (
             <div className="card">
               <h3 className="mb-4 font-display text-xl text-surface-800">Основные документы</h3>
@@ -294,7 +434,7 @@ export function AdminApplicationDetailPage() {
                       </div>
                     </div>
                     <button
-                      onClick={() => handleDownload(doc)}
+                      onClick={() => void handleDownload(doc)}
                       className="text-brand-600 transition-colors hover:text-brand-700"
                     >
                       <Download className="h-4 w-4" />
@@ -306,9 +446,7 @@ export function AdminApplicationDetailPage() {
           )}
         </div>
 
-        {/* Sidebar - actions */}
         <div className="space-y-6">
-          {/* Status change */}
           <div className="card">
             <h3 className="mb-4 flex items-center gap-2 font-display text-lg text-surface-800">
               <RefreshCw className="h-5 w-5 text-brand-500" />
@@ -319,12 +457,14 @@ export function AdminApplicationDetailPage() {
               onChange={(e) => setNewStatus(e.target.value as ApplicationStatus)}
               className="input-field mb-3"
             >
-              {ALL_STATUSES.map((s) => (
-                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+              {ALL_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {STATUS_LABELS[status]}
+                </option>
               ))}
             </select>
             <button
-              onClick={handleStatusChange}
+              onClick={() => void handleStatusChange()}
               disabled={saving || newStatus === application.status}
               className="btn-primary w-full"
             >
@@ -332,7 +472,6 @@ export function AdminApplicationDetailPage() {
             </button>
           </div>
 
-          {/* Comment */}
           <div className="card">
             <h3 className="mb-4 flex items-center gap-2 font-display text-lg text-surface-800">
               <MessageSquare className="h-5 w-5 text-brand-500" />
@@ -348,18 +487,255 @@ export function AdminApplicationDetailPage() {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               className="input-field mb-3 min-h-[100px] resize-y"
-              placeholder="Введите комментарий для абитуриента..."
+              placeholder="Комментарий для абитуриента"
             />
             <button
-              onClick={handleAddComment}
+              onClick={() => void handleAddComment()}
               disabled={saving || !comment.trim()}
               className="btn-primary w-full"
             >
               {saving ? <Spinner /> : 'Добавить комментарий'}
             </button>
           </div>
+
+          <div className="card">
+            <h3 className="mb-4 flex items-center gap-2 font-display text-lg text-surface-800">
+              <UserRoundSearch className="h-5 w-5 text-brand-500" />
+              Review coordination
+            </h3>
+
+            {reviewWorkspace?.assignment ? (
+              <div className="mb-4 rounded-xl bg-surface-50 p-4 text-sm">
+                <p className="text-surface-500">Назначенный reviewer</p>
+                <p className="mt-1 font-semibold text-surface-800">
+                  {reviewWorkspace.assignment.reviewerEmail}
+                </p>
+                <p className="mt-1 text-xs text-surface-500">
+                  Назначено: {formatDateTime(reviewWorkspace.assignment.assignedAt)}
+                </p>
+              </div>
+            ) : (
+              <p className="mb-4 text-sm text-surface-400">Reviewer пока не назначен</p>
+            )}
+
+            <div className="space-y-3">
+              <input
+                type="email"
+                value={reviewerEmail}
+                onChange={(e) => setReviewerEmail(e.target.value)}
+                className="input-field"
+                placeholder="reviewer@example.com"
+              />
+              <button
+                onClick={() => void handleAssignReviewer()}
+                disabled={assigningReviewer || !reviewerEmail.trim()}
+                className="btn-primary w-full"
+              >
+                {assigningReviewer ? <Spinner /> : 'Назначить reviewer'}
+              </button>
+            </div>
+
+            {reviewWorkspace?.assessment && (
+              <div className="mt-4 space-y-3 rounded-xl border border-surface-200 p-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-surface-500">Recommendation</p>
+                  <span
+                    className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      REVIEW_RECOMMENDATION_COLORS[reviewWorkspace.assessment.recommendation]
+                    }`}
+                  >
+                    {REVIEW_RECOMMENDATION_LABELS[reviewWorkspace.assessment.recommendation]}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-surface-500">Justification</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-surface-700">
+                    {reviewWorkspace.assessment.justification}
+                  </p>
+                </div>
+                {reviewWorkspace.assessment.finalStatus && (
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-surface-500">Финальный статус</p>
+                    <p className="mt-1 text-sm font-semibold text-surface-800">
+                      {STATUS_LABELS[reviewWorkspace.assessment.finalStatus]}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {reviewWorkspace?.documentSummary && (
+              <div className="mt-4 rounded-xl bg-surface-50 p-4 text-sm text-surface-700">
+                <p className="font-semibold text-surface-800">Документы</p>
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                  <span>Всего: {reviewWorkspace.documentSummary.totalDocuments}</span>
+                  <span>Approved: {reviewWorkspace.documentSummary.approvedDocuments}</span>
+                  <span>Pending: {reviewWorkspace.documentSummary.pendingDocuments}</span>
+                  <span>Rejected: {reviewWorkspace.documentSummary.rejectedDocuments}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h3 className="mb-4 flex items-center gap-2 font-display text-lg text-surface-800">
+              <Activity className="h-5 w-5 text-brand-500" />
+              Monitoring
+            </h3>
+
+            {monitoringRecipient ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      MONITORING_STATUS_COLORS[monitoringRecipient.status]
+                    }`}
+                  >
+                    {MONITORING_STATUS_LABELS[monitoringRecipient.status]}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      COMPLIANCE_STATUS_COLORS[monitoringRecipient.currentComplianceStatus]
+                    }`}
+                  >
+                    {COMPLIANCE_STATUS_LABELS[monitoringRecipient.currentComplianceStatus]}
+                  </span>
+                </div>
+
+                <div className="rounded-xl bg-surface-50 p-4 text-sm">
+                  <p className="text-surface-500">Минимальный GPA</p>
+                  <p className="mt-1 text-xl font-semibold text-surface-800">
+                    {formatNumber(monitoringRecipient.minimumGpa)}
+                  </p>
+                  <p className="mt-2 text-surface-500">Последний GPA</p>
+                  <p className="mt-1 text-lg font-semibold text-surface-800">
+                    {formatNumber(monitoringRecipient.latestRecordedGpa)}
+                  </p>
+                  <p className="mt-2 text-xs text-surface-500">
+                    Активировано: {formatDateTime(monitoringRecipient.activatedAt)}
+                  </p>
+                </div>
+
+                <Link to={`/admin/monitoring/${application.id}`} className="btn-primary w-full">
+                  <BrainCircuit className="h-4 w-4" />
+                  Открыть monitoring card
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-surface-500">
+                  Monitoring пока не активирован. После одобрения заявки здесь можно завести
+                  грантополучателя и настроить threshold по GPA.
+                </p>
+                <button
+                  onClick={() => setIsMonitoringModalOpen(true)}
+                  disabled={application.status !== 'APPROVED'}
+                  className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Активировать monitoring
+                </button>
+                {application.status !== 'APPROVED' && (
+                  <p className="text-xs text-amber-700">
+                    Сначала заявка должна быть в статусе {STATUS_LABELS.APPROVED}.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      <Modal
+        isOpen={isMonitoringModalOpen}
+        onClose={() => setIsMonitoringModalOpen(false)}
+        title="Активировать monitoring"
+      >
+        <div className="space-y-4">
+          <input
+            type="text"
+            value={monitoringForm.institutionName}
+            onChange={(e) =>
+              setMonitoringForm((prev) => ({ ...prev, institutionName: e.target.value }))
+            }
+            className="input-field"
+            placeholder="Учебное заведение"
+          />
+          <input
+            type="text"
+            value={monitoringForm.specialization}
+            onChange={(e) =>
+              setMonitoringForm((prev) => ({ ...prev, specialization: e.target.value }))
+            }
+            className="input-field"
+            placeholder="Специализация"
+          />
+          <input
+            type="text"
+            value={monitoringForm.grantPeriodLabel}
+            onChange={(e) =>
+              setMonitoringForm((prev) => ({ ...prev, grantPeriodLabel: e.target.value }))
+            }
+            className="input-field"
+            placeholder="Период гранта, например 2025-2029"
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <input
+              type="date"
+              value={monitoringForm.grantStartDate}
+              onChange={(e) =>
+                setMonitoringForm((prev) => ({ ...prev, grantStartDate: e.target.value }))
+              }
+              className="input-field"
+            />
+            <input
+              type="date"
+              value={monitoringForm.grantEndDate}
+              onChange={(e) =>
+                setMonitoringForm((prev) => ({ ...prev, grantEndDate: e.target.value }))
+              }
+              className="input-field"
+            />
+          </div>
+          <input
+            type="number"
+            min="0"
+            max="5"
+            step="0.01"
+            value={monitoringForm.minimumGpa ?? ''}
+            onChange={(e) =>
+              setMonitoringForm((prev) => ({
+                ...prev,
+                minimumGpa: e.target.value ? Number(e.target.value) : undefined,
+              }))
+            }
+            className="input-field"
+            placeholder="Минимальный GPA"
+          />
+          <textarea
+            value={monitoringForm.notes || ''}
+            onChange={(e) => setMonitoringForm((prev) => ({ ...prev, notes: e.target.value }))}
+            className="input-field min-h-[120px] resize-y"
+            placeholder="Примечания по monitoring workflow"
+          />
+          <button
+            onClick={() => void handleActivateMonitoring()}
+            disabled={
+              activatingMonitoring ||
+              !monitoringForm.institutionName.trim() ||
+              !monitoringForm.specialization.trim() ||
+              !monitoringForm.grantPeriodLabel.trim()
+            }
+            className="btn-primary w-full"
+          >
+            {activatingMonitoring ? <Spinner /> : (
+              <>
+                <Save className="h-4 w-4" />
+                Активировать
+              </>
+            )}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

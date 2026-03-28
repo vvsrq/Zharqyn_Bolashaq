@@ -5,6 +5,7 @@ import {
   AdminLayout,
   ProtectedRoute,
   GuestRoute,
+  RoleRoute,
 } from '@/components/layout/Layout';
 
 // Public pages
@@ -26,6 +27,12 @@ import { ApplicationDetailPage } from '@/pages/applicant/ApplicationDetailPage';
 // Admin pages
 import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
 import { AdminApplicationDetailPage } from '@/pages/admin/AdminApplicationDetailPage';
+import { AdminMonitoringDashboardPage } from '@/pages/admin/AdminMonitoringDashboardPage';
+import { AdminMonitoringRecipientPage } from '@/pages/admin/AdminMonitoringRecipientPage';
+
+// Reviewer pages
+import { ReviewerAssignmentsPage } from '@/pages/reviewer/ReviewerAssignmentsPage';
+import { ReviewerWorkspacePage } from '@/pages/reviewer/ReviewerWorkspacePage';
 
 const router = createBrowserRouter([
   {
@@ -69,10 +76,19 @@ const router = createBrowserRouter([
     element: <AdminLayout />,
     children: [
       {
-        element: <ProtectedRoute />,
+        element: <RoleRoute allowedRoles={['REVIEWER', 'ADMIN']} />,
+        children: [
+          { path: '/review', element: <ReviewerAssignmentsPage /> },
+          { path: '/review/applications/:id', element: <ReviewerWorkspacePage /> },
+        ],
+      },
+      {
+        element: <RoleRoute allowedRoles={['ADMIN']} />,
         children: [
           { path: '/admin', element: <AdminApplicationsPage /> },
           { path: '/admin/applications/:id', element: <AdminApplicationDetailPage /> },
+          { path: '/admin/monitoring', element: <AdminMonitoringDashboardPage /> },
+          { path: '/admin/monitoring/:applicationId', element: <AdminMonitoringRecipientPage /> },
         ],
       },
     ],

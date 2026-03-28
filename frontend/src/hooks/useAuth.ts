@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/api/auth';
 import type { LoginRequest, RegisterRequest, GoogleLoginRequest } from '@/types';
+import { getHomeRoute, mergeUserWithRoles } from '@/utils/auth';
 import toast from 'react-hot-toast';
 
 export function useAuth() {
@@ -13,9 +14,10 @@ export function useAuth() {
     const res = await authApi.login(data);
     setTokens(res.data.accessToken, res.data.refreshToken);
     const me = await authApi.getMe();
-    setUser(me.data);
+    const hydratedUser = mergeUserWithRoles(me.data, res.data.accessToken);
+    setUser(hydratedUser);
     toast.success('Вы успешно вошли в систему');
-    navigate('/dashboard');
+    navigate(getHomeRoute(hydratedUser));
   }, [setTokens, setUser, navigate]);
 
   const register = useCallback(async (data: RegisterRequest) => {
@@ -28,9 +30,10 @@ export function useAuth() {
     const res = await authApi.loginWithGoogle(data);
     setTokens(res.data.accessToken, res.data.refreshToken);
     const me = await authApi.getMe();
-    setUser(me.data);
+    const hydratedUser = mergeUserWithRoles(me.data, res.data.accessToken);
+    setUser(hydratedUser);
     toast.success('Вы успешно вошли через Google');
-    navigate('/dashboard');
+    navigate(getHomeRoute(hydratedUser));
   }, [setTokens, setUser, navigate]);
 
   const logout = useCallback(async () => {
@@ -50,8 +53,9 @@ export function useAuth() {
 
   const fetchUser = useCallback(async () => {
     try {
+      const accessToken = useAuthStore.getState().accessToken;
       const me = await authApi.getMe();
-      setUser(me.data);
+      setUser(mergeUserWithRoles(me.data, accessToken));
     } catch {
       clearAuth();
     }
