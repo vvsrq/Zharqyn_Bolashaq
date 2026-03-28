@@ -5,6 +5,12 @@ spring:
   application:
     name: application-service
 
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+
   datasource:
     url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0
     username: "postgres.bjbokockadugtqvvutyj"
@@ -34,6 +40,8 @@ jwt:
 
 app:
   internal-secret: secret000
+  ai-analysis:
+    queue: ${APP_AI_ANALYSIS_QUEUE:analysis.requests}
 
 logging:
   pattern:

@@ -66,6 +66,22 @@ services:
       retries: 10
       start_period: 20s
 
+  rabbitmq:
+    <<: *service-defaults
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
   auth-service:
     <<: *service-defaults
     build:
@@ -143,6 +159,13 @@ services:
       - "8084:8084"
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env]
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8084'"]
       interval: 15s
@@ -228,6 +251,7 @@ services:
       - "8088:8088"
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env]
+      APP_AI_ANALYSIS_BASE_URL: http://ai-analysis-service:8000
     depends_on:
       auth-service:
         condition: service_healthy
@@ -235,6 +259,49 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8088'"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  ai-analysis-service:
+    <<: *service-defaults
+    build:
+      context: /Users/mac/Desktop/Zharqyn_Bolashaq_Diploma/AI-Application-Analysis-Service-main
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: ${AI_DATABASE_URL:-postgresql+asyncpg://postgres.bjbokockadugtqvvutyj:GaDf3wZR4m3b2qSP@aws-1-eu-west-2.pooler.supabase.com:6543/postgres?ssl=require}
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PROJECT_NAME: "Zharqyn Bolashaq AI Service"
+      DEBUG: "false"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')\""]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  monitoring-service:
+    <<: *service-defaults
+    build:
+      <<: *build-defaults
+      args:
+        SERVICE_PATH: monitoring-service
+    ports:
+      - "8089:8089"
+    environment:
+      <<: [*db-env, *liquibase-env, *secured-service-env]
+    depends_on:
+      application-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8089'"]
       interval: 15s
       timeout: 5s
       retries: 15
@@ -265,6 +332,8 @@ services:
       admin-service:
         condition: service_healthy
       review-service:
+        condition: service_healthy
+      monitoring-service:
         condition: service_healthy
 
 volumes:

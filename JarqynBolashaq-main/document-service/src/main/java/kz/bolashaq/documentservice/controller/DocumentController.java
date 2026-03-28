@@ -47,9 +47,17 @@ public class DocumentController {
             @PathVariable UUID applicationId,
             @RequestPart("file") MultipartFile file,
             @RequestPart("type") String type,
+            @RequestPart(value = "achievementId", required = false) String achievementId,
             Authentication auth) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(documentService.uploadDocument(applicationId, extractUserId(auth), isAdmin(auth), file, type));
+                .body(documentService.uploadDocument(
+                        applicationId,
+                        extractUserId(auth),
+                        isAdmin(auth),
+                        file,
+                        type,
+                        achievementId
+                ));
     }
 
     @Operation(summary = "Список документов заявки")

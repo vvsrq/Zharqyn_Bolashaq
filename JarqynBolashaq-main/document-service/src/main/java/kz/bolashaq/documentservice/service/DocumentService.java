@@ -36,8 +36,11 @@ public class DocumentService {
         Application app = findAndCheckApplicantMutationAccess(applicationId, userId, isAdmin);
         requireEditable(app);
 
+        validateAchievementLink(applicationId, req.getType(), req.getAchievementId());
+
         Document doc = Document.builder()
                 .applicationId(applicationId)
+                .achievementId(req.getAchievementId())
                 .type(req.getType())
                 .fileName(req.getFileName())
                 .url(req.getUrl())
@@ -53,7 +56,8 @@ public class DocumentService {
             UUID userId,
             boolean isAdmin,
             MultipartFile file,
-            String typeValue
+            String typeValue,
+            String achievementIdValue
     ) {
         Application app = findAndCheckApplicantMutationAccess(applicationId, userId, isAdmin);
         requireEditable(app);
@@ -62,9 +66,14 @@ public class DocumentService {
             throw new IllegalArgumentException("Файл обязателен");
         }
 
+        kz.bolashaq.documentservice.entity.enums.DocumentType type = parseType(typeValue);
+        UUID achievementId = parseAchievementId(achievementIdValue);
+        validateAchievementLink(applicationId, type, achievementId);
+
         Document doc = Document.builder()
                 .applicationId(applicationId)
-                .type(parseType(typeValue))
+                .achievementId(achievementId)
+                .type(type)
                 .fileName(localDocumentStorageService.sanitizeFileName(file.getOriginalFilename()))
                 .url("pending")
                 .uploadedAt(LocalDateTime.now())
@@ -229,6 +238,52 @@ public class DocumentService {
             return kz.bolashaq.documentservice.entity.enums.DocumentType.valueOf(typeValue.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Неверный тип документа: " + typeValue);
+        }
+    }
+
+    private UUID parseAchievementId(String achievementIdValue) {
+        if (achievementIdValue == null || achievementIdValue.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(achievementIdValue.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Неверный achievementId: " + achievementIdValue);
+        }
+    }
+
+    private void validateAchievementLink(
+            UUID applicationId,
+            kz.bolashaq.documentservice.entity.enums.DocumentType type,
+            UUID achievementId
+    ) {
+        if (type == kz.bolashaq.documentservice.entity.enums.DocumentType.ACHIEVEMENT_EVIDENCE && achievementId == null) {
+            throw new IllegalArgumentException("Для подтверждающего документа нужно указать achievementId");
+        }
+
+        if (type != kz.bolashaq.documentservice.entity.enums.DocumentType.ACHIEVEMENT_EVIDENCE && achievementId != null) {
+            throw new IllegalArgumentException("achievementId можно указывать только для документов типа ACHIEVEMENT_EVIDENCE");
+        }
+
+        if (achievementId != null && !achievementBelongsToApplication(applicationId, achievementId)) {
+            throw new IllegalArgumentException("Указанное достижение не принадлежит этой заявке");
+        }
+    }
+
+    private boolean achievementBelongsToApplication(UUID applicationId, UUID achievementId) {
+        try {
+            Boolean exists = jdbcTemplate.queryForObject(
+                    "select exists(select 1 from achievements where id = ? and application_id = ?)",
+                    Boolean.class,
+                    achievementId,
+                    applicationId
+            );
+            return Boolean.TRUE.equals(exists);
+        } catch (DataAccessException ex) {
+            throw new IllegalStateException(
+                    "Не удалось проверить достижение. Убедитесь, что application-service запущен и миграции применены.",
+                    ex
+            );
         }
     }
 

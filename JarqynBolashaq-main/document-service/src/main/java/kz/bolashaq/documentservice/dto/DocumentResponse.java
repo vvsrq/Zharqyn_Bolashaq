@@ -14,6 +14,7 @@ import java.util.UUID;
 public class DocumentResponse {
 
     private UUID id;
+    private UUID achievementId;
     private DocumentType type;
     private String fileName;
     private String url;
@@ -26,6 +27,7 @@ public class DocumentResponse {
     public static DocumentResponse from(Document doc) {
         return DocumentResponse.builder()
                 .id(doc.getId())
+                .achievementId(doc.getAchievementId())
                 .type(doc.getType())
                 .fileName(doc.getFileName())
                 .url(doc.getUrl())

@@ -94,6 +94,18 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/review-service, /v3/api-docs
 
+        - id: monitoring-service-route
+          uri: http://localhost:8089
+          predicates:
+            - Path=/api/v1/monitoring/**
+
+        - id: monitoring-service-openapi
+          uri: http://localhost:8089
+          predicates:
+            - Path=/v3/api-docs/monitoring-service
+          filters:
+            - RewritePath=/v3/api-docs/monitoring-service, /v3/api-docs
+
 grpc:
   client:
     auth-service-grpc:
@@ -118,6 +130,8 @@ springdoc:
         url: /v3/api-docs/admin-service
       - name: Review Service
         url: /v3/api-docs/review-service
+      - name: Monitoring Service
+        url: /v3/api-docs/monitoring-service
 
 logging:
   level:

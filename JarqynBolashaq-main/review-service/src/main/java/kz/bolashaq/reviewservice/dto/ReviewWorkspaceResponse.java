@@ -15,22 +15,77 @@ public record ReviewWorkspaceResponse(
         List<DocumentDetail> documents,
         DocumentSummary documentSummary,
         AssignmentDetail assignment,
-        AssessmentDetail assessment
+        AssessmentDetail assessment,
+        AiAnalysisDetail aiAnalysis
 ) {
     public static ReviewWorkspaceResponse from(
             Application application,
             List<Document> documents,
             ReviewAssignment assignment,
             String reviewerEmail,
-            ReviewAssessment assessment
+            ReviewAssessment assessment,
+            AiAnalysisDetail aiAnalysis
     ) {
         return new ReviewWorkspaceResponse(
                 ApplicationDetail.from(application),
                 documents.stream().map(DocumentDetail::from).toList(),
                 DocumentSummary.from(documents),
                 AssignmentDetail.from(assignment, reviewerEmail),
-                AssessmentDetail.from(assessment)
+                AssessmentDetail.from(assessment),
+                aiAnalysis
         );
+    }
+
+    public record AiAnalysisDetail(
+            String status,
+            String modelVersion,
+            java.time.OffsetDateTime generatedAt,
+            AnalysisData analysisData,
+            String errorMessage
+    ) {
+        public static AiAnalysisDetail from(AiAnalysisResponse response) {
+            return new AiAnalysisDetail(
+                    response.getStatus(),
+                    response.getModelVersion(),
+                    response.getGeneratedAt(),
+                    AnalysisData.from(response.getAnalysisData()),
+                    null
+            );
+        }
+
+        public static AiAnalysisDetail unavailable(String errorMessage) {
+            return new AiAnalysisDetail(
+                    "UNAVAILABLE",
+                    null,
+                    null,
+                    null,
+                    errorMessage
+            );
+        }
+    }
+
+    public record AnalysisData(
+            String summary,
+            List<String> extractedAchievements,
+            String statedGoals,
+            List<String> missingInformationFlags,
+            List<String> consistencyWarnings,
+            String reviewerSupportNotes
+    ) {
+        static AnalysisData from(AiAnalysisResponse.AnalysisData analysisData) {
+            if (analysisData == null) {
+                return null;
+            }
+
+            return new AnalysisData(
+                    analysisData.getSummary(),
+                    analysisData.getExtractedAchievements() == null ? List.of() : analysisData.getExtractedAchievements(),
+                    analysisData.getStatedGoals(),
+                    analysisData.getMissingInformationFlags() == null ? List.of() : analysisData.getMissingInformationFlags(),
+                    analysisData.getConsistencyWarnings() == null ? List.of() : analysisData.getConsistencyWarnings(),
+                    analysisData.getReviewerSupportNotes()
+            );
+        }
     }
 
     public record DocumentSummary(
@@ -227,6 +282,7 @@ public record ReviewWorkspaceResponse(
 
     public record DocumentDetail(
             UUID id,
+            UUID achievementId,
             DocumentType type,
             String fileName,
             String url,
@@ -239,6 +295,7 @@ public record ReviewWorkspaceResponse(
         static DocumentDetail from(Document document) {
             return new DocumentDetail(
                     document.getId(),
+                    document.getAchievementId(),
                     document.getType(),
                     document.getFileName(),
                     document.getUrl(),

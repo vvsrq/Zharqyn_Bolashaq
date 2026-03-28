@@ -10,8 +10,12 @@ import kz.bolashaq.applicationservice.entity.enums.AchievementLevel;
 import kz.bolashaq.applicationservice.entity.enums.AchievementResult;
 import lombok.Data;
 
+import java.util.UUID;
+
 @Data
 public class AchievementItemRequest {
+
+    private UUID id;
 
     @NotNull(message = "Категория достижения обязательна")
     private AchievementCategory category;

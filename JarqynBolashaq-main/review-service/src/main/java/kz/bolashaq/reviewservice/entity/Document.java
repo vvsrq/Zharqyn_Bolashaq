@@ -21,6 +21,9 @@ public class Document {
     @Column(name = "application_id", nullable = false)
     private UUID applicationId;
 
+    @Column(name = "achievement_id")
+    private UUID achievementId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
     private DocumentType type;

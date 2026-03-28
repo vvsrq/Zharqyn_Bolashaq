@@ -22,6 +22,7 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final ReviewAssignmentRepository reviewAssignmentRepository;
     private final ReviewAssessmentRepository reviewAssessmentRepository;
+    private final AiAnalysisClient aiAnalysisClient;
 
     @Transactional(readOnly = true)
     public List<ReviewApplicationListItem> getMyAssignments(UUID reviewerId) {
@@ -47,8 +48,9 @@ public class ReviewService {
         String reviewerEmail = assignment == null
                 ? null
                 : userRepository.findById(assignment.getReviewerId()).map(User::getEmail).orElse(null);
+        ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis = aiAnalysisClient.getAnalysis(applicationId);
 
-        return ReviewWorkspaceResponse.from(application, documents, assignment, reviewerEmail, assessment);
+        return ReviewWorkspaceResponse.from(application, documents, assignment, reviewerEmail, assessment, aiAnalysis);
     }
 
     @Transactional

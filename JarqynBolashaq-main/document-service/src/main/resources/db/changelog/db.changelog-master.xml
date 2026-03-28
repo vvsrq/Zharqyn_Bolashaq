@@ -7,5 +7,6 @@
 
     <include file="db/changelog/changes/v1_create_documents_table.sql"/>
     <include file="db/changelog/changes/v2_add_document_verification_fields.sql"/>
+    <include file="db/changelog/changes/v3_add_achievement_link.sql"/>
 
 </databaseChangeLog>

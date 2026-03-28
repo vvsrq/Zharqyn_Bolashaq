@@ -5,5 +5,6 @@ public enum DocumentType {
     CERTIFICATE,
     ENT_RESULT,
     TRANSCRIPT,
+    ACHIEVEMENT_EVIDENCE,
     OTHER
 }

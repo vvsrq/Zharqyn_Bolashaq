@@ -7,5 +7,6 @@
 
     <include file="db/changelog/changes/v1_create_review_tables.sql"/>
     <include file="db/changelog/changes/v2_add_document_verification_fields.sql"/>
+    <include file="db/changelog/changes/v3_add_document_achievement_link.sql"/>
 
 </databaseChangeLog>

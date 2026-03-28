@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import kz.bolashaq.documentservice.entity.enums.DocumentType;
 import lombok.Data;
 
+import java.util.UUID;
+
 @Data
 public class DocumentUploadRequest {
 
@@ -16,4 +18,6 @@ public class DocumentUploadRequest {
 
     @NotBlank(message = "URL файла обязателен")
     private String url;
+
+    private UUID achievementId;
 }

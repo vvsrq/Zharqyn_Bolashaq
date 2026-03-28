@@ -34,6 +34,8 @@ jwt:
 
 app:
   internal-secret: "secret000"
+  ai-analysis:
+    base-url: ${APP_AI_ANALYSIS_BASE_URL:http://localhost:8000}
 
 logging:
   pattern:

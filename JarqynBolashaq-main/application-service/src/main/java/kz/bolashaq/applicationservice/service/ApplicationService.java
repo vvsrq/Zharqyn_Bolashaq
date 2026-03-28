@@ -5,14 +5,21 @@ import kz.bolashaq.applicationservice.entity.*;
 import kz.bolashaq.applicationservice.entity.enums.ApplicationStatus;
 import kz.bolashaq.applicationservice.repository.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class ApplicationService {
 
@@ -21,6 +28,8 @@ public class ApplicationService {
     private final EducationRepository educationRepository;
     private final PreferenceRepository preferenceRepository;
     private final AchievementRepository achievementRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final AiAnalysisPublisher aiAnalysisPublisher;
 
     @Transactional
     public ApplicationSummaryResponse createDraft(UUID userId, String userEmail) {
@@ -127,23 +136,47 @@ public class ApplicationService {
         Application app = findAndCheckOwner(id, userId);
         requireEditable(app);
 
-        achievementRepository.deleteByApplicationId(id);
+        List<Achievement> existingAchievements = achievementRepository.findByApplicationIdOrderBySortOrderAsc(id);
+        Map<UUID, Achievement> existingById = new LinkedHashMap<>();
+        for (Achievement achievement : existingAchievements) {
+            existingById.put(achievement.getId(), achievement);
+        }
 
-        List<Achievement> achievements = new java.util.ArrayList<>();
+        List<Achievement> achievements = new ArrayList<>();
         for (int i = 0; i < req.getAchievements().size(); i++) {
             AchievementItemRequest item = req.getAchievements().get(i);
-            achievements.add(Achievement.builder()
-                    .application(app)
-                    .sortOrder(i + 1)
-                    .category(item.getCategory())
-                    .title(normalize(item.getTitle()))
-                    .organizer(normalize(item.getOrganizer()))
-                    .subjectArea(normalize(item.getSubjectArea()))
-                    .achievementLevel(item.getAchievementLevel())
-                    .result(item.getResult())
-                    .year(item.getYear())
-                    .description(normalize(item.getDescription()))
-                    .build());
+            Achievement achievement;
+
+            if (item.getId() != null) {
+                achievement = existingById.remove(item.getId());
+                if (achievement == null) {
+                    throw new IllegalArgumentException("Достижение не найдено в этой заявке: " + item.getId());
+                }
+            } else {
+                achievement = Achievement.builder()
+                        .application(app)
+                        .build();
+            }
+
+            achievement.setApplication(app);
+            achievement.setSortOrder(i + 1);
+            achievement.setCategory(item.getCategory());
+            achievement.setTitle(normalize(item.getTitle()));
+            achievement.setOrganizer(normalize(item.getOrganizer()));
+            achievement.setSubjectArea(normalize(item.getSubjectArea()));
+            achievement.setAchievementLevel(item.getAchievementLevel());
+            achievement.setResult(item.getResult());
+            achievement.setYear(item.getYear());
+            achievement.setDescription(normalize(item.getDescription()));
+
+            achievements.add(achievement);
+        }
+
+        List<Achievement> removedAchievements = new ArrayList<>(existingById.values());
+        ensureAchievementsCanBeRemoved(removedAchievements);
+
+        if (!removedAchievements.isEmpty()) {
+            achievementRepository.deleteAll(removedAchievements);
         }
         achievementRepository.saveAll(achievements);
 
@@ -185,6 +218,13 @@ public class ApplicationService {
         app.setSubmittedAt(LocalDateTime.now());
         applicationRepository.save(app);
 
+        try {
+            aiAnalysisPublisher.publish(app);
+        } catch (Exception ex) {
+            // AI-анализ не должен блокировать подачу заявки.
+            log.warn("Не удалось отправить заявку {} в AI-анализ: {}", app.getId(), ex.getMessage());
+        }
+
         return ApplicationResponse.from(app);
     }
 
@@ -213,5 +253,28 @@ public class ApplicationService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private void ensureAchievementsCanBeRemoved(List<Achievement> removedAchievements) {
+        for (Achievement achievement : removedAchievements) {
+            if (hasLinkedAchievementDocuments(achievement.getId())) {
+                throw new IllegalArgumentException(
+                        "Сначала удалите подтверждающие документы для достижения \"" + achievement.getTitle() + "\""
+                );
+            }
+        }
+    }
+
+    private boolean hasLinkedAchievementDocuments(UUID achievementId) {
+        try {
+            Boolean linked = jdbcTemplate.queryForObject(
+                    "select exists(select 1 from documents where achievement_id = ?)",
+                    Boolean.class,
+                    achievementId
+            );
+            return Boolean.TRUE.equals(linked);
+        } catch (DataAccessException ex) {
+            return false;
+        }
     }
 }
