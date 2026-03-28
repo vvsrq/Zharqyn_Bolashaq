@@ -71,6 +71,24 @@ public class ApplicationController {
         return ResponseEntity.ok(applicationService.updatePreferences(id, extractUserId(auth), request));
     }
 
+    @Operation(summary = "Обновить достижения абитуриента")
+    @PatchMapping("/{id}/achievements")
+    public ResponseEntity<ApplicationResponse> updateAchievements(
+            @PathVariable UUID id,
+            @Valid @RequestBody AchievementsRequest request,
+            Authentication auth) {
+        return ResponseEntity.ok(applicationService.updateAchievements(id, extractUserId(auth), request));
+    }
+
+    @Operation(summary = "Обновить эссе и мотивационное письмо")
+    @PatchMapping("/{id}/narrative")
+    public ResponseEntity<ApplicationResponse> updateNarrative(
+            @PathVariable UUID id,
+            @Valid @RequestBody NarrativeRequest request,
+            Authentication auth) {
+        return ResponseEntity.ok(applicationService.updateNarrative(id, extractUserId(auth), request));
+    }
+
     @Operation(summary = "Финальная подача заявки")
     @PostMapping("/{id}/submit")
     public ResponseEntity<ApplicationResponse> submit(

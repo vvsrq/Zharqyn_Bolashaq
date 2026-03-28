@@ -94,6 +94,8 @@
   "currentStep": "SUBMITTED",
   "submittedAt": "2026-03-27T18:00:00",
   "comment": null,
+  "essay": "С ранних лет я участвовал в олимпиадах по математике и информатике...",
+  "motivationLetter": "Я хочу обучаться по программе Bolashaq, потому что...",
   "createdAt": "...",
   "updatedAt": "...",
   "personalData": {
@@ -117,6 +119,20 @@
   },
   "preferences": [
     { "priority": 1, "regionId": "Алматы", "universityId": "uuid", "programId": "uuid" }
+  ],
+  "achievements": [
+    {
+      "id": "uuid",
+      "sortOrder": 1,
+      "category": "OLYMPIAD",
+      "title": "Республиканская олимпиада по математике",
+      "organizer": "Министерство просвещения РК",
+      "subjectArea": "Математика",
+      "achievementLevel": "NATIONAL",
+      "result": "FIRST_PLACE",
+      "year": 2024,
+      "description": "Первое место среди учащихся 11 классов"
+    }
   ]
 }
 ```
@@ -203,14 +219,14 @@ kz.bolashaq.adminservice
 │   └── AdminController       — /api/v1/admin/**
 ├── dto/
 │   ├── AdminApplicationListItem    — элемент списка (id, ФИО, ИИН, ЕНТ, дата, статус)
-│   ├── AdminApplicationDetailResponse — полная заявка
+│   ├── AdminApplicationDetailResponse — полная заявка с достижениями и narrative
 │   ├── AddCommentRequest
 │   ├── UpdateStatusRequest
 │   ├── AssignRoleRequest
 │   ├── PageResponse<T>
 │   └── ApiResponse
 ├── entity/
-│   ├── Application, PersonalData, Education, Preference  — таблицы application-service
+│   ├── Application, PersonalData, Education, Preference, Achievement — таблицы application-service
 │   ├── User, Role                                        — таблицы auth-service
 │   └── ApplicationStatus (enum)
 ├── exception/GlobalExceptionHandler

@@ -143,8 +143,11 @@ public class ReviewService {
         Application application = findApplicationDetailed(applicationId);
         ReviewAssessment assessment = reviewAssessmentRepository.findByApplicationId(applicationId)
                 .orElseThrow(() -> new RuntimeException("Нельзя принять решение без assessment"));
+        List<Document> documents = documentRepository.findByApplicationIdOrderByUploadedAtDesc(applicationId);
+        ReviewWorkspaceResponse.DocumentSummary documentSummary = ReviewWorkspaceResponse.DocumentSummary.from(documents);
 
         validateDecisionStatus(request.status());
+        validateDecisionAgainstDocuments(request.status(), documentSummary);
 
         if ((request.status() == ApplicationStatus.REJECTED
                 || request.status() == ApplicationStatus.WAITING_DOCUMENTS)
@@ -209,6 +212,29 @@ public class ReviewService {
                 && status != ApplicationStatus.REJECTED
                 && status != ApplicationStatus.WAITING_DOCUMENTS) {
             throw new RuntimeException("Недопустимый статус для решения review-service: " + status);
+        }
+    }
+
+    private void validateDecisionAgainstDocuments(
+            ApplicationStatus status,
+            ReviewWorkspaceResponse.DocumentSummary documentSummary
+    ) {
+        if (status == ApplicationStatus.APPROVED && !documentSummary.canApprove()) {
+            if (documentSummary.totalDocuments() == 0) {
+                throw new RuntimeException("Нельзя одобрить заявку без загруженных документов");
+            }
+            throw new RuntimeException(
+                    "Нельзя одобрить заявку, пока не все документы подтверждены reviewer. " +
+                            "Approved: " + documentSummary.approvedDocuments() +
+                            ", pending: " + documentSummary.pendingDocuments() +
+                            ", rejected: " + documentSummary.rejectedDocuments()
+            );
+        }
+
+        if (status == ApplicationStatus.WAITING_DOCUMENTS && !documentSummary.shouldRequestDocuments()) {
+            throw new RuntimeException(
+                    "Статус WAITING_DOCUMENTS допустим только если есть отсутствующие, pending или rejected документы"
+            );
         }
     }
 

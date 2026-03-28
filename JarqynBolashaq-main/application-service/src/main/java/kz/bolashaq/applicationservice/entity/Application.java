@@ -47,6 +47,12 @@ public class Application {
     @Column(name = "comment", columnDefinition = "TEXT")
     private String comment;
 
+    @Column(name = "essay", columnDefinition = "TEXT")
+    private String essay;
+
+    @Column(name = "motivation_letter", columnDefinition = "TEXT")
+    private String motivationLetter;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -65,4 +71,9 @@ public class Application {
     @OrderBy("priority ASC")
     @Builder.Default
     private List<Preference> preferences = new ArrayList<>();
+
+    @OneToMany(mappedBy = "application", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    @Builder.Default
+    private List<Achievement> achievements = new ArrayList<>();
 }

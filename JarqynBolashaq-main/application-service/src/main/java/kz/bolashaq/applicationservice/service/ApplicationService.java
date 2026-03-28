@@ -20,6 +20,7 @@ public class ApplicationService {
     private final PersonalDataRepository personalDataRepository;
     private final EducationRepository educationRepository;
     private final PreferenceRepository preferenceRepository;
+    private final AchievementRepository achievementRepository;
 
     @Transactional
     public ApplicationSummaryResponse createDraft(UUID userId, String userEmail) {
@@ -122,6 +123,46 @@ public class ApplicationService {
     }
 
     @Transactional
+    public ApplicationResponse updateAchievements(UUID id, UUID userId, AchievementsRequest req) {
+        Application app = findAndCheckOwner(id, userId);
+        requireEditable(app);
+
+        achievementRepository.deleteByApplicationId(id);
+
+        List<Achievement> achievements = new java.util.ArrayList<>();
+        for (int i = 0; i < req.getAchievements().size(); i++) {
+            AchievementItemRequest item = req.getAchievements().get(i);
+            achievements.add(Achievement.builder()
+                    .application(app)
+                    .sortOrder(i + 1)
+                    .category(item.getCategory())
+                    .title(normalize(item.getTitle()))
+                    .organizer(normalize(item.getOrganizer()))
+                    .subjectArea(normalize(item.getSubjectArea()))
+                    .achievementLevel(item.getAchievementLevel())
+                    .result(item.getResult())
+                    .year(item.getYear())
+                    .description(normalize(item.getDescription()))
+                    .build());
+        }
+        achievementRepository.saveAll(achievements);
+
+        return ApplicationResponse.from(applicationRepository.findById(id).orElseThrow());
+    }
+
+    @Transactional
+    public ApplicationResponse updateNarrative(UUID id, UUID userId, NarrativeRequest req) {
+        Application app = findAndCheckOwner(id, userId);
+        requireEditable(app);
+
+        app.setEssay(normalize(req.getEssay()));
+        app.setMotivationLetter(normalize(req.getMotivationLetter()));
+        applicationRepository.save(app);
+
+        return ApplicationResponse.from(app);
+    }
+
+    @Transactional
     public ApplicationResponse submitApplication(UUID id, UUID userId) {
         Application app = findAndCheckOwner(id, userId);
 
@@ -164,5 +205,13 @@ public class ApplicationService {
             throw new IllegalArgumentException(
                     "Редактирование недоступно. Статус заявки: " + app.getStatus());
         }
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

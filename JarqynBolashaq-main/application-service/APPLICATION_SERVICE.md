@@ -1,7 +1,7 @@
 # application-service — Жаркын Болашак
 
 Микросервис управления заявками абитуриентов.
-Отвечает за создание черновика заявки и пошаговое заполнение мастера: личные данные, образование, выбор направлений, финальную подачу.
+Отвечает за создание черновика заявки и пошаговое заполнение мастера: личные данные, образование, достижения, эссе и мотивационное письмо, выбор направлений, финальную подачу.
 
 **Документы** — отдельный микросервис `document-service` (порт 8085).
 **Статус заявки** — отдельный микросервис `status-service` (порт 8086).
@@ -13,7 +13,7 @@
 - **Spring Boot 3.4.3**, Java 21, Gradle
 - **Spring Security** + JWT (JJWT 0.12.5, HS256)
 - **Spring Data JPA** + PostgreSQL (Supabase, общая БД)
-- **Liquibase** — создаёт и управляет таблицами `applications`, `personal_data`, `education`, `preferences`
+- **Liquibase** — создаёт и управляет таблицами `applications`, `personal_data`, `education`, `preferences`, `achievements`
 - **SpringDoc OpenAPI 2.8.5** — Swagger UI
 
 ---
@@ -32,7 +32,7 @@
 
 ## База данных (Supabase PostgreSQL — общая)
 
-Этот сервис **владеет** миграциями для 4 таблиц. Другие сервисы могут их читать.
+Этот сервис **владеет** миграциями для 5 таблиц. Другие сервисы могут их читать.
 
 ### Таблица `applications`
 | Колонка | Тип | Описание |
@@ -45,6 +45,8 @@
 | current_step | VARCHAR(50) | Текущий шаг мастера (default: `PERSONAL`) |
 | submitted_at | TIMESTAMP | Дата финальной подачи заявки |
 | comment | TEXT | Комментарий от проверяющего (заполняет review-сервис, не абитуриент) |
+| essay | TEXT | Эссе абитуриента для reviewer/AI-анализа |
+| motivation_letter | TEXT | Мотивационное письмо абитуриента |
 | created_at | TIMESTAMP NOT NULL | Дата создания, default NOW() |
 | updated_at | TIMESTAMP NOT NULL | Дата последнего изменения, `@UpdateTimestamp` |
 
@@ -95,6 +97,26 @@ One-to-Many с `applications`. Максимум 4 записи на одну з�
 
 **Constraint:** UNIQUE `(application_id, priority)`
 
+### Таблица `achievements`
+One-to-Many с `applications`. Используется для структурированного портфолио абитуриента:
+олимпиады, соревнования, проекты, волонтёрство, спортивные и творческие достижения.
+
+| Колонка | Тип | Описание |
+|---|---|---|
+| id | UUID PK | |
+| application_id | UUID FK | → applications.id ON DELETE CASCADE |
+| sort_order | INTEGER NOT NULL | Порядок отображения достижения в заявке |
+| category | VARCHAR(50) NOT NULL | Категория достижения |
+| title | VARCHAR(255) NOT NULL | Название достижения |
+| organizer | VARCHAR(255) | Организатор |
+| subject_area | VARCHAR(100) | Предмет / направление |
+| achievement_level | VARCHAR(50) | Уровень достижения |
+| result | VARCHAR(50) | Итог / место / статус участия |
+| achievement_year | INTEGER NOT NULL | Год достижения |
+| description | TEXT | Дополнительное описание |
+
+**Constraint:** UNIQUE `(application_id, sort_order)`
+
 ---
 
 ## Статусы заявки (enum `ApplicationStatus`)
@@ -109,7 +131,7 @@ One-to-Many с `applications`. Максимум 4 записи на одну з�
 | `REJECTED` | Отклонена | review-сервис (будущий) |
 | `WAITING_DOCUMENTS` | Ожидание доп. документов | review-сервис (будущий) |
 
-> **Редактировать** заявку (шаги personal/education/preferences) можно только в статусе `DRAFT` или `WAITING_DOCUMENTS`.
+> **Редактировать** заявку (шаги personal/education/preferences/achievements/narrative) можно только в статусе `DRAFT` или `WAITING_DOCUMENTS`.
 
 ---
 
@@ -157,7 +179,7 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
 ---
 
 ### `GET /api/v1/applications/{id}`
-Полная заявка с вложенными данными: personalData, education, preferences.
+Полная заявка с вложенными данными: personalData, education, preferences, achievements, essay, motivationLetter.
 
 **Ответ `200`:**
 ```json
@@ -170,6 +192,8 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
   "currentStep": "EDUCATION",
   "submittedAt": null,
   "comment": null,
+  "essay": null,
+  "motivationLetter": null,
   "createdAt": "...",
   "updatedAt": "...",
   "personalData": {
@@ -184,7 +208,8 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
     "nationality": "Казах"
   },
   "education": null,
-  "preferences": []
+  "preferences": [],
+  "achievements": []
 }
 ```
 
@@ -264,6 +289,65 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
 
 ---
 
+### `PATCH /api/v1/applications/{id}/achievements`
+Структурированный блок достижений абитуриента.
+Каждый вызов **полностью заменяет** предыдущий список достижений.
+
+> Для обратной совместимости с текущим фронтендом этот endpoint **не меняет**
+> `currentStep` мастера. Backend уже хранит achievements, а отдельный UI-шаг
+> можно встроить позже без ломки текущего flow.
+
+**Тело:**
+```json
+{
+  "achievements": [
+    {
+      "category": "OLYMPIAD",
+      "title": "Республиканская олимпиада по математике",
+      "organizer": "Министерство просвещения РК",
+      "subjectArea": "Математика",
+      "achievementLevel": "NATIONAL",
+      "result": "FIRST_PLACE",
+      "year": 2024,
+      "description": "Первое место среди учащихся 11 классов"
+    },
+    {
+      "category": "VOLUNTEERING",
+      "title": "Волонтёрский проект по обучению школьников",
+      "organizer": "Youth Almaty",
+      "subjectArea": "Образование",
+      "achievementLevel": "CITY",
+      "result": "PARTICIPANT",
+      "year": 2023,
+      "description": "Проводил бесплатные занятия по информатике"
+    }
+  ]
+}
+```
+
+**Ответ `200`:** полный `ApplicationResponse`
+
+---
+
+### `PATCH /api/v1/applications/{id}/narrative`
+Текстовая часть заявки: эссе и мотивационное письмо.
+
+> Для обратной совместимости с текущим фронтендом этот endpoint тоже **не меняет**
+> `currentStep` мастера. Backend уже хранит narrative-данные, а отдельный UI-шаг
+> можно встроить позже без ломки текущего flow.
+
+**Тело:**
+```json
+{
+  "essay": "С ранних лет я участвовал в олимпиадах по математике и информатике...",
+  "motivationLetter": "Я хочу обучаться по программе Bolashaq, потому что..."
+}
+```
+
+**Ответ `200`:** полный `ApplicationResponse`
+
+---
+
 ### `POST /api/v1/applications/{id}/submit`
 Финальная подача заявки. Тело не нужно.
 
@@ -273,6 +357,8 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
 - `education` должен быть заполнен
 - `preferences` не должен быть пустым
 - Документы **не обязательны** (проверяет review-сервис)
+- Достижения **не обязательны**, но рекомендуются для более полной оценки заявки
+- Эссе и мотивационное письмо **пока не обязательны**, чтобы не ломать текущий фронтенд, но уже сохраняются в БД и доступны reviewer/admin
 
 После успешной подачи: `status` → `SUBMITTED`, `currentStep` → `"SUBMITTED"`, фиксируется `submittedAt`.
 
@@ -310,16 +396,19 @@ kz.bolashaq.applicationservice
 │   └── ApplicationController   — /api/v1/applications/**
 ├── dto/
 │   ├── ApiResponse             — { status, message }
-│   ├── ApplicationResponse     — полная заявка (personal + education + preferences)
+│   ├── ApplicationResponse     — полная заявка (personal + education + preferences + achievements + narrative)
 │   ├── ApplicationSummaryResponse — краткий ответ для списка /me
 │   ├── PersonalDataRequest / PersonalDataResponse
 │   ├── EducationRequest / EducationResponse
 │   ├── PreferenceItem / PreferencesRequest / PreferenceResponse
+│   ├── AchievementItemRequest / AchievementsRequest / AchievementResponse
+│   ├── NarrativeRequest
 ├── entity/
 │   ├── Application
 │   ├── PersonalData
 │   ├── Education
 │   ├── Preference
+│   ├── Achievement
 │   └── enums/ApplicationStatus
 ├── exception/
 │   └── GlobalExceptionHandler
@@ -327,7 +416,8 @@ kz.bolashaq.applicationservice
 │   ├── ApplicationRepository   — findByUserIdOrderByCreatedAtDesc, findByUserIdAndStatus
 │   ├── PersonalDataRepository  — findByApplicationId
 │   ├── EducationRepository     — findByApplicationId
-│   └── PreferenceRepository    — findByApplicationId, deleteByApplicationId
+│   ├── PreferenceRepository    — findByApplicationId, deleteByApplicationId
+│   └── AchievementRepository   — findByApplicationId, deleteByApplicationId
 ├── security/
 │   ├── JwtService              — extractAllClaims, isTokenValid
 │   └── JwtAuthenticationFilter — gateway headers → principal=userId; JWT → principal=userId
@@ -353,6 +443,15 @@ kz.bolashaq.applicationservice
 
 ### Preferences — полная замена
 При каждом вызове `/preferences` старые приоритеты удаляются и вставляются новые. Это проще и надёжнее чем diff/merge.
+
+### Achievements — полная замена без смены шага
+При каждом вызове `/achievements` старый список достижений удаляется и вставляется заново в том порядке,
+в котором пришёл в запросе. `currentStep` при этом специально не меняется, чтобы не ломать существующий фронтенд.
+
+### Narrative — хранение без смены шага
+`essay` и `motivationLetter` сохраняются прямо в таблицу `applications`.
+Endpoint `/narrative` намеренно не меняет `currentStep`, чтобы существующий wizard остался рабочим,
+а reviewer/admin/AI уже могли читать текстовую часть заявки.
 
 ### Подключение к БД (Supabase PgBouncer)
 - **JPA запросы:** порт `6543` (Transaction mode) + `prepareThreshold=0` (отключает server-side prepared statements, обязательно для PgBouncer Transaction mode)

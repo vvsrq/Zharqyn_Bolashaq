@@ -50,7 +50,7 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public AdminApplicationDetailResponse getApplicationById(UUID id) {
-        Application app = applicationRepository.findById(id)
+        Application app = applicationRepository.findDetailedById(id)
                 .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + id));
         return AdminApplicationDetailResponse.from(app);
     }

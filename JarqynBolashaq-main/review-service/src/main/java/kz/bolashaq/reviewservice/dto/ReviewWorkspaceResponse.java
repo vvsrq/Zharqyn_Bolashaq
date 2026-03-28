@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 public record ReviewWorkspaceResponse(
         ApplicationDetail application,
         List<DocumentDetail> documents,
+        DocumentSummary documentSummary,
         AssignmentDetail assignment,
         AssessmentDetail assessment
 ) {
@@ -26,9 +27,49 @@ public record ReviewWorkspaceResponse(
         return new ReviewWorkspaceResponse(
                 ApplicationDetail.from(application),
                 documents.stream().map(DocumentDetail::from).toList(),
+                DocumentSummary.from(documents),
                 AssignmentDetail.from(assignment, reviewerEmail),
                 AssessmentDetail.from(assessment)
         );
+    }
+
+    public record DocumentSummary(
+            int totalDocuments,
+            int approvedDocuments,
+            int rejectedDocuments,
+            int pendingDocuments,
+            boolean canApprove,
+            boolean shouldRequestDocuments
+    ) {
+        public static DocumentSummary from(List<Document> documents) {
+            int approved = 0;
+            int rejected = 0;
+            int pending = 0;
+
+            for (Document document : documents) {
+                DocumentVerificationStatus status = document.getVerificationStatus();
+                if (status == null || status == DocumentVerificationStatus.PENDING) {
+                    pending++;
+                } else if (status == DocumentVerificationStatus.APPROVED) {
+                    approved++;
+                } else if (status == DocumentVerificationStatus.REJECTED) {
+                    rejected++;
+                }
+            }
+
+            int total = documents.size();
+            boolean canApprove = total > 0 && rejected == 0 && pending == 0;
+            boolean shouldRequestDocuments = total == 0 || rejected > 0 || pending > 0;
+
+            return new DocumentSummary(
+                    total,
+                    approved,
+                    rejected,
+                    pending,
+                    canApprove,
+                    shouldRequestDocuments
+            );
+        }
     }
 
     public record ApplicationDetail(
@@ -41,11 +82,14 @@ public record ReviewWorkspaceResponse(
             String currentStep,
             LocalDateTime submittedAt,
             String comment,
+            String essay,
+            String motivationLetter,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
             PersonalDataDetail personalData,
             EducationDetail education,
-            List<PreferenceDetail> preferences
+            List<PreferenceDetail> preferences,
+            List<AchievementDetail> achievements
     ) {
         static ApplicationDetail from(Application application) {
             PersonalData personalData = application.getPersonalData();
@@ -67,13 +111,18 @@ public record ReviewWorkspaceResponse(
                     application.getCurrentStep(),
                     application.getSubmittedAt(),
                     application.getComment(),
+                    application.getEssay(),
+                    application.getMotivationLetter(),
                     application.getCreatedAt(),
                     application.getUpdatedAt(),
                     PersonalDataDetail.from(application.getPersonalData()),
                     EducationDetail.from(application.getEducation()),
                     application.getPreferences() == null
                             ? List.of()
-                            : application.getPreferences().stream().map(PreferenceDetail::from).toList()
+                            : application.getPreferences().stream().map(PreferenceDetail::from).toList(),
+                    application.getAchievements() == null
+                            ? List.of()
+                            : application.getAchievements().stream().map(AchievementDetail::from).toList()
             );
         }
     }
@@ -144,6 +193,34 @@ public record ReviewWorkspaceResponse(
                     preference.getRegionId(),
                     preference.getUniversityId(),
                     preference.getProgramId()
+            );
+        }
+    }
+
+    public record AchievementDetail(
+            UUID id,
+            Integer sortOrder,
+            AchievementCategory category,
+            String title,
+            String organizer,
+            String subjectArea,
+            AchievementLevel achievementLevel,
+            AchievementResult result,
+            Integer year,
+            String description
+    ) {
+        static AchievementDetail from(Achievement achievement) {
+            return new AchievementDetail(
+                    achievement.getId(),
+                    achievement.getSortOrder(),
+                    achievement.getCategory(),
+                    achievement.getTitle(),
+                    achievement.getOrganizer(),
+                    achievement.getSubjectArea(),
+                    achievement.getAchievementLevel(),
+                    achievement.getResult(),
+                    achievement.getYear(),
+                    achievement.getDescription()
             );
         }
     }
