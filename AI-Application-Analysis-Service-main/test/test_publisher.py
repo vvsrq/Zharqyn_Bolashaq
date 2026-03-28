@@ -1,12 +1,15 @@
 # test_publisher.py
 import asyncio
 import json
+import os
 import uuid
 from aio_pika import connect_robust, Message
 
 async def main():
     # Подключаемся к RabbitMQ (как это делал бы Java-сервис)
-    connection = await connect_robust("amqp://guest:guest@localhost:5672/")
+    connection = await connect_robust(
+        os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5673/")
+    )
     
     async with connection:
         channel = await connection.channel()

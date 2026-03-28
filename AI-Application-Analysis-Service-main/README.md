@@ -44,7 +44,7 @@ uv pip install -r requirements.txt
 
 ```env
 DATABASE_URL=postgresql+asyncpg://postgres:postgres_password@localhost:5433/zharqyn_db
-RABBITMQ_URL=amqp://guest:guest@localhost:5672/
+RABBITMQ_URL=amqp://guest:guest@localhost:5673/
 GEMINI_API_KEY=ваш_api_ключ_от_gemini
 PROJECT_NAME="Zharqyn Bolashaq AI Service"
 DEBUG=True
@@ -57,7 +57,9 @@ DEBUG=True
 docker compose up -d
 ```
 * PostgreSQL будет доступен на порту `5433`.
-* Админ-панель RabbitMQ доступна по адресу `http://localhost:15672` (guest/guest).
+* RabbitMQ будет доступен на порту `5673`.
+* Админ-панель RabbitMQ доступна по адресу `http://localhost:15673` (guest/guest).
+* FastAPI в Docker будет доступен по адресу `http://localhost:8001`.
 
 ### 4. Запуск микросервиса
 Запустите FastAPI сервер вместе с фоновым слушателем RabbitMQ:
