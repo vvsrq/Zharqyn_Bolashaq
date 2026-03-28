@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import { catalogApi } from '@/api/catalog';
+import { Spinner, Pagination } from '@/components/ui';
+import type { Program, CatalogFilters, PaginatedResponse } from '@/types';
+import { Search, GraduationCap, MapPin, Clock, Award } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export function CatalogPage() {
+  const [programs, setPrograms] = useState<PaginatedResponse<Program> | null>(null);
+  const [filters, setFilters] = useState<CatalogFilters | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Filter state
+  const [search, setSearch] = useState('');
+  const [region, setRegion] = useState('');
+  const [entProfile, setEntProfile] = useState('');
+  const [minScore] = useState<number | undefined>();
+  const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    catalogApi.getFilters().then((r) => setFilters(r.data)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadPrograms();
+  }, [page, region, entProfile, minScore]);
+
+  const loadPrograms = async () => {
+    setLoading(true);
+    try {
+      const { data } = await catalogApi.getPrograms({
+        search: search || undefined,
+        region: region || undefined,
+        entProfile: entProfile || undefined,
+        minScore,
+        page,
+        limit: 12,
+      });
+      setPrograms(data);
+    } catch {
+      toast.error('Не удалось загрузить каталог');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPage(0);
+    loadPrograms();
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mb-10">
+        <h1 className="font-display text-3xl text-surface-900 md:text-4xl">
+          Каталог программ
+        </h1>
+        <p className="mt-2 text-surface-500">
+          Найдите подходящую образовательную программу
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div className="mb-8 rounded-2xl border border-surface-200 bg-white p-6 shadow-sm">
+        <form onSubmit={handleSearch} className="flex flex-col gap-4 lg:flex-row lg:items-end">
+          <div className="flex-1">
+            <label className="mb-1.5 block text-sm font-medium text-surface-700">Поиск</label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-surface-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Название программы или вуза..."
+                className="input-field pl-10"
+              />
+            </div>
+          </div>
+
+          <div className="w-full lg:w-48">
+            <label className="mb-1.5 block text-sm font-medium text-surface-700">Регион</label>
+            <select value={region} onChange={(e) => { setRegion(e.target.value); setPage(0); }} className="input-field">
+              <option value="">Все регионы</option>
+              {filters?.regions.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="w-full lg:w-48">
+            <label className="mb-1.5 block text-sm font-medium text-surface-700">Профиль ЕНТ</label>
+            <select value={entProfile} onChange={(e) => { setEntProfile(e.target.value); setPage(0); }} className="input-field">
+              <option value="">Все профили</option>
+              {filters?.entProfiles.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+
+          <button type="submit" className="btn-primary whitespace-nowrap">
+            Найти
+          </button>
+        </form>
+      </div>
+
+      {/* Results */}
+      {loading ? (
+        <div className="py-16 text-center">
+          <Spinner className="mx-auto h-10 w-10 text-brand-600" />
+        </div>
+      ) : programs && programs.content.length > 0 ? (
+        <>
+          <p className="mb-6 text-sm text-surface-500">
+            Найдено программ: {programs.totalElements}
+          </p>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {programs.content.map((program) => (
+              <ProgramCard key={program.id} program={program} />
+            ))}
+          </div>
+
+          <Pagination
+            page={programs.page}
+            totalPages={programs.totalPages}
+            onPageChange={setPage}
+          />
+        </>
+      ) : (
+        <div className="rounded-2xl bg-surface-50 py-16 text-center">
+          <GraduationCap className="mx-auto h-12 w-12 text-surface-300" />
+          <p className="mt-4 text-lg text-surface-500">Программы не найдены</p>
+          <p className="mt-1 text-sm text-surface-400">Попробуйте изменить параметры поиска</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProgramCard({ program }: { program: Program }) {
+  return (
+    <div className="card flex flex-col justify-between transition-all hover:-translate-y-1 hover:shadow-lg">
+      <div>
+        <div className="mb-3 flex items-center gap-2">
+          <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
+            {program.programCode}
+          </span>
+          <span className="rounded-lg bg-surface-100 px-2.5 py-1 text-xs text-surface-600">
+            {program.degree}
+          </span>
+        </div>
+
+        <h3 className="mb-2 font-display text-lg text-surface-800">{program.programName}</h3>
+        <p className="text-sm text-surface-500">{program.universityName}</p>
+
+        <div className="mt-4 space-y-2">
+          <div className="flex items-center gap-2 text-xs text-surface-500">
+            <MapPin className="h-3.5 w-3.5" />
+            {program.city}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-surface-500">
+            <Clock className="h-3.5 w-3.5" />
+            {program.duration}
+          </div>
+          {program.language.length > 0 && (
+            <div className="flex items-center gap-2 text-xs text-surface-500">
+              <span>🌐</span>
+              {program.language.join(', ')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between border-t border-surface-100 pt-4">
+        <div className="flex items-center gap-1">
+          <Award className="h-4 w-4 text-gold-500" />
+          <span className="text-sm font-semibold text-surface-800">
+            {program.grantCount} грантов
+          </span>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-surface-500">Проходной балл</p>
+          <p className="font-mono text-sm font-bold text-brand-600">{program.passingScore}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
