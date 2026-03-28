@@ -1,14 +1,17 @@
 # app/main.py
 import asyncio
 from contextlib import asynccontextmanager
+from uuid import UUID
+
 from fastapi import FastAPI, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import text
 
+from app.core.config import settings
 from app.core.database import get_db, engine
-from app.models.analysis import Base, AIAnalysisRecord
 from app.consumers.rmq_consumer import start_consumer
+from app.models.analysis import Base, AIAnalysisRecord
 from app.schemas.analysis import AIAnalysisResponse
 
 
@@ -42,11 +45,15 @@ app = FastAPI(
 @app.get("/api/v1/health")
 async def health_check():
     """Проверка, что сервис жив (нужно для Kubernetes - Глава 7.4)"""
-    return {"status": "up and running", "service": "ai_analysis"}
+    return {
+        "status": "up and running",
+        "service": "ai_analysis",
+        "llm_configured": bool(settings.GEMINI_API_KEY),
+    }
 
 
 @app.get("/api/v1/analysis/{application_id}", response_model=AIAnalysisResponse)
-async def get_analysis(application_id: str, db: AsyncSession = Depends(get_db)):
+async def get_analysis(application_id: UUID, db: AsyncSession = Depends(get_db)):
     """
     Эндпоинт для Application Management Service (Java),
     чтобы забрать результат анализа по ID заявки.
@@ -61,7 +68,7 @@ async def get_analysis(application_id: str, db: AsyncSession = Depends(get_db)):
     # Формируем ответ
     return AIAnalysisResponse(
         application_id=record.application_id,
-        analysis_data=record.structured_output if record.structured_output else {},
+        analysis_data=record.structured_output if record.structured_output else None,
         model_version=record.model_version,
         generated_at=record.generated_at,
         status=record.status

@@ -1,19 +1,53 @@
 # app/consumers/rmq_consumer.py
+import asyncio
 import json
 import logging
-import asyncio
+from uuid import UUID
+
 from aio_pika import connect_robust, IncomingMessage
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
+from app.models.analysis import AIAnalysisRecord
 from app.services.text_processor import TextProcessor
 from app.services.llm_service import AIService
-from app.models.analysis import AIAnalysisRecord
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 ai_service = AIService()
+
+
+async def _save_result(
+    db: AsyncSession,
+    application_id: UUID,
+    status: str,
+    model_version: str,
+    structured_output: dict | None = None,
+):
+    existing_record = (
+        await db.execute(
+            select(AIAnalysisRecord).where(AIAnalysisRecord.application_id == application_id)
+        )
+    ).scalars().first()
+
+    if existing_record:
+        existing_record.status = status
+        existing_record.model_version = model_version
+        existing_record.structured_output = structured_output
+    else:
+        db.add(
+            AIAnalysisRecord(
+                application_id=application_id,
+                structured_output=structured_output,
+                model_version=model_version,
+                status=status,
+            )
+        )
+
+    await db.commit()
 
 
 async def process_message(message: IncomingMessage):
@@ -25,7 +59,8 @@ async def process_message(message: IncomingMessage):
         try:
             # 1. Читаем данные из сообщения
             body = json.loads(message.body.decode())
-            application_id = body.get("application_id")
+            raw_application_id = body.get("application_id")
+            application_id = UUID(str(raw_application_id))
             essay_text = body.get("essay_text", "")
             motivation_text = body.get("motivation_text", "")
 
@@ -40,14 +75,13 @@ async def process_message(message: IncomingMessage):
 
             # 4. Сохранение в PostgreSQL (Глава 5.3.4 и 6.6)
             async with AsyncSessionLocal() as db:
-                new_record = AIAnalysisRecord(
+                await _save_result(
+                    db=db,
                     application_id=application_id,
-                    structured_output=ai_result.model_dump(),  # Pydantic конвертируем в dict для JSONB
-                    model_version="gemini-2.5-flash",
-                    status="SUCCESS"
+                    structured_output=ai_result.model_dump(),
+                    model_version="gemini-1.5-flash",
+                    status="SUCCESS",
                 )
-                db.add(new_record)
-                await db.commit()
 
             logger.info(f"[SUCCESS] Анализ завершен и сохранен для: {application_id}")
 
@@ -57,13 +91,12 @@ async def process_message(message: IncomingMessage):
             if application_id:
                 try:
                     async with AsyncSessionLocal() as db:
-                        failed_record = AIAnalysisRecord(
+                        await _save_result(
+                            db=db,
                             application_id=application_id,
-                            model_version="gemini-2.5-flash",
-                            status="FAILED"
+                            model_version="gemini-1.5-flash",
+                            status="FAILED",
                         )
-                        db.add(failed_record)
-                        await db.commit()
                 except Exception as db_error:
                     logger.error(f"Не удалось сохранить статус FAILED в БД: {str(db_error)}")
 
@@ -72,17 +105,21 @@ async def start_consumer():
     """
     Подключается к RabbitMQ и начинает слушать очередь 'analysis.requests'
     """
-    try:
-        connection = await connect_robust(settings.RABBITMQ_URL)
-        channel = await connection.channel()
+    while True:
+        try:
+            connection = await connect_robust(settings.RABBITMQ_URL)
+            channel = await connection.channel()
 
-        # Объявляем очередь (на случай если Java ее еще не создала)
-        queue = await channel.declare_queue("analysis.requests", durable=True)
+            # Объявляем очередь (на случай если Java ее еще не создала)
+            queue = await channel.declare_queue("analysis.requests", durable=True)
 
-        logger.info("🐰 RabbitMQ Consumer запущен. Ждем сообщения...")
-        await queue.consume(process_message)
+            logger.info("RabbitMQ consumer started. Waiting for messages...")
+            await queue.consume(process_message)
 
-        # Держим соединение открытым
-        await asyncio.Future()
-    except Exception as e:
-        logger.error(f"Ошибка подключения к RabbitMQ: {e}")
+            # Держим соединение открытым
+            await asyncio.Future()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"RabbitMQ connection error: {e}. Retrying in 5 seconds...")
+            await asyncio.sleep(5)

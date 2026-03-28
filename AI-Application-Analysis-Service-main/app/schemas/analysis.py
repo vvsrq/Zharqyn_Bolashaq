@@ -18,7 +18,7 @@ class AIAnalysisResponse(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
     application_id: UUID
-    analysis_data: AIAnalysisLLMOutput
+    analysis_data: AIAnalysisLLMOutput | None = None
     model_version: str
     generated_at: datetime
     status: str
