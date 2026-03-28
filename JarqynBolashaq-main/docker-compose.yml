@@ -266,8 +266,9 @@ services:
 
   ai-analysis-service:
     <<: *service-defaults
+    # profiles: ["disabled"]
     build:
-      context: /Users/mac/Desktop/Zharqyn_Bolashaq_Diploma/AI-Application-Analysis-Service-main
+      context: ../AI-Application-Analysis-Service-main
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
