@@ -1,8 +1,26 @@
 node_modules/
-.env
 dist/
 build/
 __pycache__/
 *.log
 .vscode/
 .idea/
+
+# Secrets
+.env
+.env.local
+*.env.local
+
+# Backups
+*.old
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+*.iml
+
+# Старые compose из подпапок (страховка)
+**/docker-compose.yml.old
