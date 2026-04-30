@@ -29,7 +29,7 @@ public class DocumentService {
     private final DocumentRepository documentRepository;
     private final ApplicationRepository applicationRepository;
     private final JdbcTemplate jdbcTemplate;
-    private final LocalDocumentStorageService localDocumentStorageService;
+    private final MinioDocumentStorageService documentStorageService;
 
     @Transactional
     public DocumentResponse addDocument(UUID applicationId, UUID userId, boolean isAdmin, DocumentUploadRequest req) {
@@ -74,13 +74,13 @@ public class DocumentService {
                 .applicationId(applicationId)
                 .achievementId(achievementId)
                 .type(type)
-                .fileName(localDocumentStorageService.sanitizeFileName(file.getOriginalFilename()))
+                .fileName(documentStorageService.sanitizeFileName(file.getOriginalFilename()))
                 .url("pending")
                 .uploadedAt(LocalDateTime.now())
                 .build();
 
         Document saved = documentRepository.save(doc);
-        localDocumentStorageService.store(applicationId, saved.getId(), saved.getFileName(), file);
+        documentStorageService.store(applicationId, saved.getId(), saved.getFileName(), file);
         saved.setUrl(buildDownloadUrl(applicationId, saved.getId()));
 
         return DocumentResponse.from(documentRepository.save(saved));
@@ -101,7 +101,7 @@ public class DocumentService {
         Document doc = documentRepository.findByIdAndApplicationId(documentId, applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Документ не найден"));
         documentRepository.delete(doc);
-        localDocumentStorageService.deleteIfExists(applicationId, documentId);
+        documentStorageService.deleteIfExists(applicationId, documentId, doc.getFileName());
         return new ApiResponse("ok", "Документ удалён");
     }
 
@@ -118,7 +118,7 @@ public class DocumentService {
         Document doc = documentRepository.findByIdAndApplicationId(documentId, applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Документ не найден"));
 
-        LocalDocumentStorageService.StoredFile storedFile = localDocumentStorageService.load(applicationId, documentId);
+        MinioDocumentStorageService.StoredFile storedFile = documentStorageService.load(applicationId, documentId, doc.getFileName());
         return new DocumentDownload(doc.getFileName(), storedFile.resource(), storedFile.contentType());
     }
 

@@ -255,7 +255,6 @@ services:
       - "8085:8085"
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env]
-      APP_DOCUMENTS_STORAGE_PATH: /data/documents
       SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 20MB
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 25MB
       SERVER_TOMCAT_MAX_SWALLOW_SIZE: 25MB
@@ -265,12 +264,12 @@ services:
       APP_MINIO_BUCKET_QUARANTINE: documents-quarantine
       APP_MINIO_BUCKET_CLEAN: documents-clean
       APP_MINIO_BUCKET_INFECTED: documents-infected
-    volumes:
-      - documents-data:/data/documents
     depends_on:
       postgres:
         condition: service_healthy
       application-service:
+        condition: service_healthy
+      minio:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
@@ -459,7 +458,6 @@ volumes:
   kafka-data:
   rabbitmq-data:
   minio-data:
-  documents-data:
 
 networks:
   bolashaq-network:

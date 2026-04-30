@@ -41,8 +41,11 @@ jwt:
 
 app:
   internal-secret: secret000
-  documents:
-    storage-path: ./uploads/documents
+  minio:
+    endpoint: ${APP_MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${APP_MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${APP_MINIO_SECRET_KEY:minioadmin}
+    bucket: ${APP_MINIO_BUCKET_CLEAN:documents-clean}
 
 logging:
   pattern:
