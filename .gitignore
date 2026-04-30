@@ -24,3 +24,6 @@ Thumbs.db
 
 # Старые compose из подпапок (страховка)
 **/docker-compose.yml.old
+
+.claude/
+tz/
