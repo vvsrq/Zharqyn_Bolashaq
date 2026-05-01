@@ -1,0 +1,148 @@
+# Production overlay поверх основного docker-compose.yml.
+#
+# Использование на сервере:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Что делает:
+#   - заменяет build: на image из GHCR (CI собрал и запушил)
+#   - убирает port mappings для внутренних сервисов (доступ только через
+#     Caddy и tailscale, ничего лишнего наружу)
+#   - добавляет log rotation (json-file driver, max 50MB × 3)
+#   - добавляет JVM_OPTS=-Xmx256m для всех Java сервисов (8GB RAM-friendly)
+#   - подключает Caddy для TLS и reverse proxy
+
+x-java-defaults: &java-defaults
+  environment:
+    JAVA_OPTS: "-Xmx256m -XX:+UseSerialGC -XX:MaxRAMPercentage=70"
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "50m"
+      max-file: "3"
+
+services:
+  # ─── Postgres / Redis / Kafka / RabbitMQ / MinIO ────────────────────
+  # Inherit from base compose. Без публичных портов — только tailscale.
+  postgres:
+    ports: !reset []
+    logging: { driver: "json-file", options: { max-size: "50m", max-file: "3" } }
+
+  redis:
+    ports: !reset []
+    logging: { driver: "json-file", options: { max-size: "20m", max-file: "3" } }
+
+  kafka:
+    ports: !reset []
+    logging: { driver: "json-file", options: { max-size: "100m", max-file: "3" } }
+
+  rabbitmq:
+    ports: !reset []
+    logging: { driver: "json-file", options: { max-size: "50m", max-file: "3" } }
+
+  minio:
+    ports: !reset []
+    logging: { driver: "json-file", options: { max-size: "50m", max-file: "3" } }
+
+  # ─── Backend сервисы: image из GHCR + JVM tuning ───────────────────
+  auth-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-auth-service:${IMAGE_TAG:-latest}
+    ports: !reset []   # только внутри сети, gateway проксирует
+
+  notification-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-notification-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  catalog-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-catalog-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  application-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-application-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  document-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-document-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  status-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-status-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  admin-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-admin-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  review-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-review-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  monitoring-service:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-monitoring-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+
+  gateway-ms:
+    <<: *java-defaults
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-gateway-ms:${IMAGE_TAG:-latest}
+    ports: !reset []   # Caddy на 80/443 → gateway:8080 внутри сети
+
+  ai-analysis-service:
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-ai-analysis-service:${IMAGE_TAG:-latest}
+    ports: !reset []
+    logging:
+      driver: "json-file"
+      options: { max-size: "50m", max-file: "3" }
+
+  frontend:
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-frontend:${IMAGE_TAG:-latest}
+    ports: !reset []   # Caddy → frontend:80
+    logging:
+      driver: "json-file"
+      options: { max-size: "20m", max-file: "3" }
+
+  # ─── Caddy: TLS terminator + reverse proxy ───────────────────────
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks:
+      - bolashaq-network
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      gateway-ms:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    logging:
+      driver: "json-file"
+      options: { max-size: "20m", max-file: "3" }
+
+volumes:
+  caddy-data:
+  caddy-config:

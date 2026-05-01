@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: Java build (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - auth-service
+          - notification-service
+          - catalog-service
+          - application-service
+          - document-service
+          - status-service
+          - admin-service
+          - review-service
+          - monitoring-service
+          - gateway-ms
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Gradle bootJar -x test
+        working-directory: JarqynBolashaq-main/${{ matrix.service }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon bootJar -x test
+
+  ai-service:
+    name: Python AI service
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: uv sync
+        working-directory: AI-Application-Analysis-Service-main
+        run: uv sync --frozen
+
+      - name: Smoke import (catches syntax/dependency errors)
+        working-directory: AI-Application-Analysis-Service-main
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost/test
+          RABBITMQ_URL: amqp://guest:guest@localhost:5672/
+          GEMINI_API_KEY: ci-stub
+        run: uv run python -c "from app.main import app; print('imports OK')"
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: npm ci + build
+        working-directory: frontend
+        env:
+          VITE_API_URL: /api
+        run: |
+          npm ci
+          npm run build

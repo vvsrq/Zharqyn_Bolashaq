@@ -1,0 +1,62 @@
+# Caddy конфиг для prod.
+#
+# Caddy сам выпускает Let's Encrypt сертификаты для каждого домена,
+# auto-renew, HTTP/2 и HTTP/3.
+#
+# Email для LE notifications — поменяй на свой если нужно.
+{
+    email admin@sdn-solutions.com
+    # на проде убедись что сертификаты живые;
+    # на стадии разработки можно раскомментировать staging:
+    # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# ─── Главный домен — фронтенд + API на одном origin ────────────────────
+bolashaq.sdn-solutions.com, app.sdn-solutions.com {
+    encode zstd gzip
+
+    # API → gateway (по /api/v1/* и /v3/api-docs/* для swagger schemas)
+    @api path /api/* /v3/api-docs/*
+    handle @api {
+        reverse_proxy gateway-ms:8080 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Swagger UI на gateway
+    @swagger path /swagger-ui* /webjars/*
+    handle @swagger {
+        reverse_proxy gateway-ms:8080
+    }
+
+    # SPA — всё остальное
+    handle {
+        reverse_proxy frontend:80
+    }
+
+    # Cache static assets aggressively
+    @static {
+        path *.js *.css *.woff *.woff2 *.png *.jpg *.svg *.ico
+    }
+    header @static Cache-Control "public, max-age=31536000, immutable"
+
+    log {
+        output stdout
+        format console
+    }
+}
+
+# ─── api.sdn-solutions.com — прямой доступ к gateway без SPA ──────────
+# Удобно для Postman / интеграций / Telegram-бота
+api.sdn-solutions.com {
+    encode zstd gzip
+    reverse_proxy gateway-ms:8080 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+    log {
+        output stdout
+        format console
+    }
+}
