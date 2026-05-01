@@ -2,8 +2,6 @@
 #
 # Caddy сам выпускает Let's Encrypt сертификаты для каждого домена,
 # auto-renew, HTTP/2 и HTTP/3.
-#
-# Email для LE notifications — поменяй на свой если нужно.
 {
     email admin@sdn-solutions.com
     # на проде убедись что сертификаты живые;
@@ -11,23 +9,31 @@
     # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
 }
 
+# Сниппет: 404 для swagger/api-docs/webjars путей (используем во всех публичных
+# vhost-ах). Доступ к swagger остаётся через http://<tailscale-ip>:8080/swagger-ui.html
+(block_swagger) {
+    @swagger_paths path /swagger-ui* /v3/api-docs* /webjars*
+    handle @swagger_paths {
+        respond "Not Found" 404 {
+            close
+        }
+    }
+}
+
 # ─── Главный домен — фронтенд + API на одном origin ────────────────────
 bolashaq.sdn-solutions.com, app.sdn-solutions.com {
     encode zstd gzip
 
-    # API → gateway (по /api/v1/* и /v3/api-docs/* для swagger schemas)
-    @api path /api/* /v3/api-docs/*
+    # Сначала — блок swagger (выполняется до /api/* matchers)
+    import block_swagger
+
+    # API → gateway
+    @api path /api/*
     handle @api {
         reverse_proxy gateway-ms:8080 {
             header_up X-Real-IP {remote_host}
             header_up X-Forwarded-Proto {scheme}
         }
-    }
-
-    # Swagger UI на gateway
-    @swagger path /swagger-ui* /webjars/*
-    handle @swagger {
-        reverse_proxy gateway-ms:8080
     }
 
     # SPA — всё остальное
@@ -48,13 +54,18 @@ bolashaq.sdn-solutions.com, app.sdn-solutions.com {
 }
 
 # ─── api.sdn-solutions.com — прямой доступ к gateway без SPA ──────────
-# Удобно для Postman / интеграций / Telegram-бота
+# Используется для Postman / Telegram-бота / внешних интеграций.
+# Swagger закрыт — открыт только по tailscale (см. TEAM-ACCESS.md).
 api.sdn-solutions.com {
     encode zstd gzip
+
+    import block_swagger
+
     reverse_proxy gateway-ms:8080 {
         header_up X-Real-IP {remote_host}
         header_up X-Forwarded-Proto {scheme}
     }
+
     log {
         output stdout
         format console

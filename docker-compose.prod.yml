@@ -102,7 +102,13 @@ services:
     <<: *java-defaults
     build: !reset null
     image: ghcr.io/vvsrq/jarqyn-gateway-ms:${IMAGE_TAG:-latest}
-    ports: !reset []   # Caddy на 80/443 → gateway:8080 внутри сети
+    # Caddy на 80/443 → gateway:8080 через docker network.
+    # Дополнительно — bind 8080 на конкретный IP из ENV для команды
+    # через tailscale (http://<TS_IP>:8080/swagger-ui.html).
+    # На local dev .env содержит INTERNAL_BIND_IP=127.0.0.1, на проде —
+    # tailscale IP сервера. Из публичного интернета 8080 не виден.
+    ports:
+      - "${INTERNAL_BIND_IP:-127.0.0.1}:8080:8080"
 
   ai-analysis-service:
     build: !reset null
