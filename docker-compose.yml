@@ -151,6 +151,21 @@ services:
       "
     restart: "no"
 
+  # Заглушка под антивирусный пайплайн (quarantine → scan → clean/infected).
+  # Не запускается по умолчанию. Включается командой:
+  #   docker compose --profile antivirus up -d clamav
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ["antivirus"]
+    networks:
+      - bolashaq-network
+    healthcheck:
+      test: ["CMD", "clamdscan", "--version"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
   auth-service:
     <<: *service-defaults
     build:
@@ -233,10 +248,13 @@ services:
       - "8084:8084"
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env, *rabbitmq-env]
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8084'"]
@@ -337,8 +355,12 @@ services:
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env]
       APP_AI_ANALYSIS_BASE_URL: http://ai-analysis-service:8000
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       auth-service:
         condition: service_healthy

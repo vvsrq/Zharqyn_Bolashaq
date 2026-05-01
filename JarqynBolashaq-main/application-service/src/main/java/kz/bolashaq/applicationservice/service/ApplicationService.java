@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.time.LocalDateTime;
@@ -30,6 +31,7 @@ public class ApplicationService {
     private final AchievementRepository achievementRepository;
     private final JdbcTemplate jdbcTemplate;
     private final AiAnalysisPublisher aiAnalysisPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public ApplicationSummaryResponse createDraft(UUID userId, String userEmail) {
@@ -213,10 +215,22 @@ public class ApplicationService {
             throw new IllegalArgumentException("Не выбраны приоритеты направлений");
         }
 
+        ApplicationStatus previousStatus = app.getStatus();
         app.setStatus(ApplicationStatus.SUBMITTED);
         app.setCurrentStep("SUBMITTED");
         app.setSubmittedAt(LocalDateTime.now());
         applicationRepository.save(app);
+
+        applicationEventPublisher.publish(ApplicationEvent.builder()
+                .applicationId(app.getId())
+                .eventType(ApplicationEventType.SUBMITTED)
+                .actorId(userId)
+                .actorRole("USER")
+                .fromStatus(previousStatus.name())
+                .toStatus(app.getStatus().name())
+                .payload(Map.of("userEmail", app.getUserEmail()))
+                .occurredAt(Instant.now())
+                .build());
 
         try {
             aiAnalysisPublisher.publish(app);

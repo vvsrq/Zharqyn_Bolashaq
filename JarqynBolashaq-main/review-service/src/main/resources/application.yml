@@ -29,6 +29,11 @@ spring:
     user: "postgres.bjbokockadugtqvvutyj"
     password: "GaDf3wZR4m3b2qSP"
 
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
 jwt:
   secret: "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970"
 
@@ -36,6 +41,9 @@ app:
   internal-secret: "secret000"
   ai-analysis:
     base-url: ${APP_AI_ANALYSIS_BASE_URL:http://localhost:8000}
+  review:
+    sla-days: ${APP_REVIEW_SLA_DAYS:5}
+    sla-check-interval-ms: ${APP_REVIEW_SLA_INTERVAL_MS:3600000}
 
 logging:
   pattern:

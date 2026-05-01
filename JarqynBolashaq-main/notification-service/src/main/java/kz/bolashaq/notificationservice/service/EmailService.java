@@ -5,6 +5,7 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -20,54 +21,126 @@ public class EmailService {
     private String fromEmail;
 
     public void sendOtpEmail(String to, String otpCode, kz.bolashaq.notificationservice.dto.NotificationType type) {
+        String subject;
+        String title;
+        String actionText;
+
+        switch (type) {
+            case PASSWORD_RESET -> {
+                subject = "Смена пароля | Программа Болашак";
+                title = "Смена пароля";
+                actionText = "Ваш код для подтверждения смены пароля:";
+            }
+            case REGISTRATION -> {
+                subject = "Активация аккаунта | Программа Болашак";
+                title = "Добро пожаловать в систему Болашак!";
+                actionText = "Ваш код для активации аккаунта:";
+            }
+            default -> {
+                subject = "Код подтверждения | Программа Болашак";
+                title = "Уведомление";
+                actionText = "Ваш код подтверждения:";
+            }
+        }
+
+        String html = String.format(
+                "<div style='font-family: Arial, sans-serif; padding: 20px; text-align: center;'>" +
+                        "<h2>%s</h2>" +
+                        "<p>%s</p>" +
+                        "<h1 style='color: #0047AB; letter-spacing: 5px;'>%s</h1>" +
+                        "<p>Код действителен в течение 5 минут. Никому его не сообщайте.</p>" +
+                        "</div>", title, actionText, otpCode);
+
+        sendHtml(to, subject, html, "OTP " + type, true);
+    }
+
+    public void sendApplicationSubmitted(String to) {
+        String html = renderSimple(
+                "Заявка получена",
+                "Ваша заявка на грант успешно отправлена и принята в обработку. " +
+                        "Мы напишем, как только статус изменится.");
+        sendHtml(to, "Заявка получена | Программа Болашак", html, "SUBMITTED", false);
+    }
+
+    public void sendFinalDecision(String to, String finalStatus, String comment) {
+        String header = switch (safe(finalStatus)) {
+            case "APPROVED" -> "Поздравляем — заявка одобрена!";
+            case "REJECTED" -> "Решение по вашей заявке";
+            default -> "Статус заявки обновлён";
+        };
+        String body = "APPROVED".equals(finalStatus)
+                ? "Ваша заявка одобрена. Дальнейшие шаги по оформлению гранта мы пришлём отдельным письмом."
+                : "По итогам рассмотрения вашей заявки принято решение: <b>" + safe(finalStatus) + "</b>." +
+                  (comment != null && !comment.isBlank()
+                          ? "<br/><br/><i>Комментарий: " + escape(comment) + "</i>"
+                          : "");
+
+        sendHtml(to, "Решение по заявке | Программа Болашак",
+                renderSimple(header, body), "FINAL_DECISION", false);
+    }
+
+    public void sendDocumentRejected(String to, String comment) {
+        String body = "Один из ваших документов был отклонён проверяющим. Зайдите в личный кабинет, " +
+                "посмотрите комментарий и загрузите исправленную версию." +
+                (comment != null && !comment.isBlank()
+                        ? "<br/><br/><i>Комментарий: " + escape(comment) + "</i>"
+                        : "");
+        sendHtml(to, "Документ требует исправления | Программа Болашак",
+                renderSimple("Документ отклонён", body), "DOCUMENT_REJECTED", false);
+    }
+
+    public void sendWaitingDocuments(String to, String comment) {
+        String body = "По вашей заявке требуется дополнительная информация или документы." +
+                (comment != null && !comment.isBlank()
+                        ? "<br/><br/><i>Что нужно: " + escape(comment) + "</i>"
+                        : "");
+        sendHtml(to, "Запрос дополнительной информации | Программа Болашак",
+                renderSimple("Нужны документы", body), "WAITING_DOCUMENTS", false);
+    }
+
+    // ─── helpers ─────────────────────────────────────────────────────────────
+
+    private String renderSimple(String header, String bodyHtml) {
+        return "<div style='font-family: Arial, sans-serif; padding: 20px; max-width: 560px; margin: 0 auto;'>" +
+                "<h2 style='color: #0047AB;'>" + escape(header) + "</h2>" +
+                "<p style='font-size: 15px; line-height: 1.5;'>" + bodyHtml + "</p>" +
+                "<hr style='border: none; border-top: 1px solid #eee; margin: 20px 0;'/>" +
+                "<p style='color: #888; font-size: 12px;'>Это автоматическое уведомление платформы " +
+                "<b>Жарқын Болашақ</b>. Не отвечайте на это письмо.</p>" +
+                "</div>";
+    }
+
+    private void sendHtml(String to, String subject, String html, String tag, boolean retryOnSmtpFail) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
             helper.setFrom(fromEmail);
             helper.setTo(to);
-
-            String subject;
-            String title;
-            String actionText;
-
-            switch (type) {
-                case PASSWORD_RESET -> {
-                    subject = "Смена пароля | Программа Болашак";
-                    title = "Смена пароля";
-                    actionText = "Ваш код для подтверждения смены пароля:";
-                }
-                case REGISTRATION -> {
-                    subject = "Активация аккаунта | Программа Болашак";
-                    title = "Добро пожаловать в систему Болашак!";
-                    actionText = "Ваш код для активации аккаунта:";
-                }
-                default -> {
-                    subject = "Код подтверждения | Программа Болашак";
-                    title = "Уведомление";
-                    actionText = "Ваш код подтверждения:";
-                }
-            }
-
             helper.setSubject(subject);
-
-            String htmlContent = String.format(
-                    "<div style='font-family: Arial, sans-serif; padding: 20px; text-align: center;'>" +
-                            "<h2>%s</h2>" +
-                            "<p>%s</p>" +
-                            "<h1 style='color: #0047AB; letter-spacing: 5px;'>%s</h1>" +
-                            "<p>Код действителен в течение 5 минут. Никому его не сообщайте.</p>" +
-                            "</div>", title, actionText, otpCode);
-
-            helper.setText(htmlContent, true);
+            helper.setText(html, true);
             mailSender.send(message);
-
-            log.info("Успешно отправлено письмо ({}) на {}", type, maskEmail(to));
-
-        } catch (MessagingException e) {
-            log.error("Ошибка при отправке письма на {}: {}", maskEmail(to), e.getMessage());
-            throw new RuntimeException("Не удалось отправить email. Kafka сделает retry.", e);
+            log.info("Письмо [{}] отправлено на {}", tag, maskEmail(to));
+        } catch (MessagingException | MailException e) {
+            // Раньше OTP кидал RuntimeException → Kafka делала бесконечный retry.
+            // Для статус-уведомлений это плохо: одно битое письмо тормозит весь поток.
+            // Логируем и едем дальше; для критичных писем (OTP) сохраняем старое поведение.
+            if (retryOnSmtpFail) {
+                log.error("Ошибка SMTP [{}] на {}: {}", tag, maskEmail(to), e.getMessage());
+                throw new RuntimeException("Не удалось отправить email. Kafka сделает retry.", e);
+            } else {
+                log.warn("Не удалось отправить [{}] на {}: {}. Письмо пропущено.",
+                        tag, maskEmail(to), e.getMessage());
+            }
         }
+    }
+
+    private String safe(String s) {
+        return s == null ? "" : s;
+    }
+
+    private String escape(String raw) {
+        if (raw == null) return "";
+        return raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private String maskEmail(String email) {
