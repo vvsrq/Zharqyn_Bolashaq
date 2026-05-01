@@ -108,7 +108,7 @@ services:
     # На local dev .env содержит INTERNAL_BIND_IP=127.0.0.1, на проде —
     # tailscale IP сервера. Из публичного интернета 8080 не виден.
     ports:
-      - "${INTERNAL_BIND_IP:-127.0.0.1}:8080:8080"
+      - "${INTERNAL_BIND_IP:-127.0.0.1}:8081:8080"
 
   ai-analysis-service:
     build: !reset null
