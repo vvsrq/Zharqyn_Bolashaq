@@ -44,7 +44,7 @@ import {
 import type { DocumentType } from '@/types';
 import toast from 'react-hot-toast';
 
-const STEPS = [
+const STEPS =[
   { id: 'personal', label: 'Личные данные', icon: User },
   { id: 'education', label: 'Образование', icon: BookOpen },
   { id: 'achievements', label: 'Достижения', icon: Trophy },
@@ -130,7 +130,7 @@ export function ApplicationWizardPage() {
   const navigate = useNavigate();
   const [application, setApplication] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const[saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -291,6 +291,12 @@ function PersonalStep({
   setSaving: (v: boolean) => void;
 }) {
   const pd = application.personalData;
+  const [regions, setRegions] = useState<string[]>([]);
+
+  useEffect(() => {
+    catalogApi.getRegions().then((r) => setRegions(r.data)).catch(() => {});
+  },[]);
+
   const [form, setForm] = useState<PersonalData>({
     firstName: pd?.firstName || '',
     lastName: pd?.lastName || '',
@@ -302,6 +308,8 @@ function PersonalStep({
     address: pd?.address || '',
     nationality: pd?.nationality || '',
     iin: application.iin || '',
+    socialStatus: pd?.socialStatus || 'NONE',
+    regionOfResidence: pd?.regionOfResidence || '',
   });
 
   const update = (field: keyof PersonalData, value: string) =>
@@ -367,6 +375,27 @@ function PersonalStep({
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Адрес *</label>
           <input value={form.address} onChange={(e) => update('address', e.target.value)} className="input-field" />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">Регион проживания *</label>
+          <select value={form.regionOfResidence} onChange={(e) => update('regionOfResidence', e.target.value)} className="input-field" required>
+            <option value="">Выберите регион</option>
+            {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">
+            Социальный статус
+            <span className="ml-1 text-xs text-surface-400 font-normal">(Может влиять на квоты)</span>
+          </label>
+          <select value={form.socialStatus} onChange={(e) => update('socialStatus', e.target.value)} className="input-field">
+            <option value="NONE">Нет (на общих основаниях)</option>
+            <option value="ORPHAN">Сирота / Оставшийся без попечения</option>
+            <option value="LARGE_FAMILY">Многодетная семья</option>
+            <option value="DISABILITY">Инвалидность (1-2 группа)</option>
+            <option value="LOW_INCOME">Низкий доход</option>
+            <option value="RURAL">Сельская квота</option>
+          </select>
         </div>
       </div>
       <div className="mt-6 flex justify-end">
@@ -474,8 +503,8 @@ function AchievementsStep({
 }) {
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [loadingDocuments, setLoadingDocuments] = useState(true);
-  const [evidenceFiles, setEvidenceFiles] = useState<Record<string, File | null>>({});
-  const [uploadingAchievementId, setUploadingAchievementId] = useState<string | null>(null);
+  const[evidenceFiles, setEvidenceFiles] = useState<Record<string, File | null>>({});
+  const[uploadingAchievementId, setUploadingAchievementId] = useState<string | null>(null);
   const [achievements, setAchievements] = useState<AchievementDraft[]>(
     application.achievements?.length
       ? application.achievements.map(mapAchievementToDraft)
@@ -529,12 +558,12 @@ function AchievementsStep({
 
     setAchievements((prev) => {
       const next = prev.filter((_, idx) => idx !== index);
-      return next.length > 0 ? next : [createEmptyAchievementDraft()];
+      return next.length > 0 ? next :[createEmptyAchievementDraft()];
     });
   };
 
   const buildPayload = (): Achievement[] | null => {
-    const payload: Achievement[] = [];
+    const payload: Achievement[] =[];
 
     for (const item of achievements) {
       const hasAnyValue = Object.values(item).some((value) => String(value).trim() !== '');
@@ -591,7 +620,7 @@ function AchievementsStep({
 
   const getAchievementDocuments = (achievementId?: string) => {
     if (!achievementId) {
-      return [];
+      return[];
     }
     return documents.filter((doc) => doc.achievementId === achievementId);
   };
@@ -902,7 +931,7 @@ function NarrativeStep({
   saving: boolean;
   setSaving: (v: boolean) => void;
 }) {
-  const [essay, setEssay] = useState(application.essay || '');
+  const[essay, setEssay] = useState(application.essay || '');
   const [motivationLetter, setMotivationLetter] = useState(application.motivationLetter || '');
 
   const handleSave = async () => {
@@ -983,14 +1012,14 @@ function PreferencesStep({
       : [{ priority: 1, regionId: '', universityId: '', programId: '' }]
   );
   const [regions, setRegions] = useState<string[]>([]);
-  const [universities, setUniversities] = useState<University[]>([]);
+  const[universities, setUniversities] = useState<University[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
 
   useEffect(() => {
     catalogApi.getRegions().then((r) => setRegions(r.data));
     catalogApi.getUniversities().then((r) => setUniversities(r.data));
     catalogApi.getPrograms({ limit: 200 }).then((r) => setPrograms(r.data.content));
-  }, []);
+  },[]);
 
   const addPreference = () => {
     if (preferences.length >= 4) {
@@ -1121,10 +1150,10 @@ function PreferencesStep({
 // ==================== Step 6: Documents ====================
 function DocumentsStep({ application }: { application: Application }) {
   const applicationId = application.id;
-  const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
+  const[documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [addingType, setAddingType] = useState<DocumentType | ''>('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const[selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1194,9 +1223,9 @@ function DocumentsStep({ application }: { application: Application }) {
   const generalDocuments = documents.filter((doc) => !doc.achievementId);
   const achievementDocuments = documents.filter((doc) => doc.achievementId);
   const achievementTitles = new Map(
-    (application.achievements || [])
+    (application.achievements ||[])
       .filter((achievement) => achievement.id)
-      .map((achievement) => [achievement.id as string, achievement.title])
+      .map((achievement) =>[achievement.id as string, achievement.title])
   );
 
   return (
@@ -1372,6 +1401,8 @@ function ReviewStep({ application }: { application: Application }) {
               <p><span className="text-surface-500">ИИН:</span> <span className="font-mono">{application.iin}</span></p>
               <p><span className="text-surface-500">Телефон:</span> {pd.phone}</p>
               <p><span className="text-surface-500">Город:</span> {pd.city}</p>
+              <p><span className="text-surface-500">Регион:</span> {pd.regionOfResidence || 'Не указан'}</p>
+              <p><span className="text-surface-500">Соц. статус:</span> {pd.socialStatus || 'Нет'}</p>
             </div>
           ) : (
             <p className="text-sm text-red-500">Личные данные не заполнены</p>
