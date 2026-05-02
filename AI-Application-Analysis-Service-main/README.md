@@ -33,9 +33,8 @@
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Создание виртуального окружения и установка зависимостей
-uv venv
+uv sync
 source .venv/bin/activate
-uv pip install -r requirements.txt
 ```
 
 ### 2. Переменные окружения (.env)
