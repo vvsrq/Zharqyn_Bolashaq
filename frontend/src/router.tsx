@@ -34,6 +34,11 @@ import { AdminMonitoringRecipientPage } from '@/pages/admin/AdminMonitoringRecip
 import { ReviewerAssignmentsPage } from '@/pages/reviewer/ReviewerAssignmentsPage';
 import { ReviewerWorkspacePage } from '@/pages/reviewer/ReviewerWorkspacePage';
 
+// Career pages
+import { CareerLandingPage } from '@/pages/career/CareerLandingPage';
+import { CareerTextAnalyzePage } from '@/pages/career/CareerTextAnalyzePage';
+import { CareerResultsPage } from '@/pages/career/CareerResultsPage';
+
 const router = createBrowserRouter([
   {
     element: <MainLayout />,
@@ -66,6 +71,11 @@ const router = createBrowserRouter([
           { path: '/dashboard', element: <DashboardPage /> },
           { path: '/application/:id/edit', element: <ApplicationWizardPage /> },
           { path: '/application/:id', element: <ApplicationDetailPage /> },
+
+          // Career pages
+          { path: '/career', element: <CareerLandingPage /> },
+          { path: '/career/text-analyze', element: <CareerTextAnalyzePage /> },
+          { path: '/career/results/:id', element: <CareerResultsPage /> },
         ],
       },
     ],

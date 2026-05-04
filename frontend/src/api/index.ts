@@ -6,3 +6,4 @@ export { statusApi } from './status';
 export { adminApi } from './admin';
 export { reviewApi } from './review';
 export { monitoringApi } from './monitoring';
+export { careerApi } from './career';

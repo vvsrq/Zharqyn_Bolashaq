@@ -31,6 +31,7 @@ export function Header() {
         ] : []),
         ...(isReviewer ? [{ to: '/review', label: 'Review', match: '/review' }] : []),
         { to: '/dashboard', label: 'Кабинет', match: '/dashboard' },
+        { to: '/career', label: 'Профориентация (AI)' },
         { to: '/catalog', label: 'Каталог программ' },
       ]
     : [
