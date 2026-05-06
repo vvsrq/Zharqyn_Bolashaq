@@ -8,9 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -23,6 +23,96 @@ public class ReviewService {
     private final ReviewAssignmentRepository reviewAssignmentRepository;
     private final ReviewAssessmentRepository reviewAssessmentRepository;
     private final AiAnalysisClient aiAnalysisClient;
+    private final ApplicationEventPublisher applicationEventPublisher;
+    private final ReviewSlaScheduler reviewSlaScheduler;
+
+    @Transactional(readOnly = true)
+    public List<ReviewQueueItem> getQueue(
+            UUID reviewerId,
+            String region,
+            String aiTier,
+            Boolean hasAllDocs,
+            ApplicationStatus status
+    ) {
+        ApplicationStatus targetStatus = status == null ? ApplicationStatus.UNDER_REVIEW : status;
+
+        List<ReviewQueueItem> items = reviewAssignmentRepository
+                .findByReviewerIdOrderByAssignedAtDesc(reviewerId).stream()
+                .map(assignment -> buildQueueItem(assignment, targetStatus))
+                .filter(item -> item != null)
+                .filter(item -> region == null || region.equalsIgnoreCase(item.region()))
+                .filter(item -> aiTier == null || aiTier.equalsIgnoreCase(item.aiTier()))
+                .filter(item -> hasAllDocs == null || hasAllDocs.equals(item.documentsAllVerified()))
+                .sorted((a, b) -> Integer.compare(b.priority(), a.priority()))
+                .toList();
+
+        return items;
+    }
+
+    private ReviewQueueItem buildQueueItem(ReviewAssignment assignment, ApplicationStatus targetStatus) {
+        Application application = applicationRepository.findDetailedById(assignment.getApplicationId()).orElse(null);
+        if (application == null || application.getStatus() != targetStatus) {
+            return null;
+        }
+
+        ReviewAssessment assessment = reviewAssessmentRepository.findByApplicationId(application.getId()).orElse(null);
+        Integer aiScore = assessment != null && assessment.getAiScore() != null
+                ? assessment.getAiScore()
+                : fetchAiScoreSnapshot(application.getId());
+
+        String aiTier = computeTier(aiScore);
+
+        List<Document> documents = documentRepository.findByApplicationIdOrderByUploadedAtDesc(application.getId());
+        ReviewWorkspaceResponse.DocumentSummary docs = ReviewWorkspaceResponse.DocumentSummary.from(documents);
+        String docsProgress = docs.approvedDocuments() + "/" + docs.totalDocuments();
+
+        long days = application.getSubmittedAt() == null
+                ? 0
+                : java.time.temporal.ChronoUnit.DAYS.between(application.getSubmittedAt(), java.time.LocalDateTime.now());
+
+        boolean overdue = reviewSlaScheduler.isOverdue(assignment.getId());
+
+        int aiScoreValue = aiScore == null ? 0 : aiScore;
+        int priority = aiScoreValue
+                + (int) (days * 5)
+                + (docs.canApprove() ? 10 : 0)
+                + (overdue ? -50 : 0);
+
+        return new ReviewQueueItem(
+                application.getId(),
+                maskName(application.getPersonalData()),
+                application.getPersonalData() == null ? null : application.getPersonalData().getRegionOfResidence(),
+                application.getEducation() == null ? null : application.getEducation().getGpa(),
+                application.getEducation() == null ? null : application.getEducation().getEntScore(),
+                aiScore,
+                aiTier,
+                docsProgress,
+                docs.canApprove(),
+                days,
+                overdue,
+                priority
+        );
+    }
+
+    private static String computeTier(Integer aiScore) {
+        if (aiScore == null) return null;
+        if (aiScore >= 80) return "STRONG";
+        if (aiScore >= 50) return "MEDIUM";
+        return "WEAK";
+    }
+
+    private static String maskName(PersonalData personalData) {
+        if (personalData == null) return null;
+        String first = initial(personalData.getFirstName());
+        String last = initial(personalData.getLastName());
+        if (first.isEmpty() && last.isEmpty()) return null;
+        return (last + " " + first).trim();
+    }
+
+    private static String initial(String name) {
+        if (name == null || name.isBlank()) return "";
+        return name.trim().substring(0, 1).toUpperCase() + ".";
+    }
 
     @Transactional(readOnly = true)
     public List<ReviewApplicationListItem> getMyAssignments(UUID reviewerId) {
@@ -37,7 +127,7 @@ public class ReviewService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ReviewWorkspaceResponse getWorkspace(UUID applicationId, UUID currentUserId, boolean isAdmin) {
         Application application = findApplicationDetailed(applicationId);
         ReviewAssignment assignment = reviewAssignmentRepository.findByApplicationId(applicationId).orElse(null);
@@ -50,7 +140,68 @@ public class ReviewService {
                 : userRepository.findById(assignment.getReviewerId()).map(User::getEmail).orElse(null);
         ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis = aiAnalysisClient.getAnalysis(applicationId);
 
+        announceAiAnalysisIfReady(applicationId, assignment, aiAnalysis, currentUserId);
+
         return ReviewWorkspaceResponse.from(application, documents, assignment, reviewerEmail, assessment, aiAnalysis);
+    }
+
+    private void announceAiAnalysisIfReady(
+            UUID applicationId,
+            ReviewAssignment assignment,
+            ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis,
+            UUID currentUserId
+    ) {
+        if (assignment == null || assignment.getAiEventPublishedAt() != null) {
+            return;
+        }
+        if (aiAnalysis == null || !"SUCCESS".equalsIgnoreCase(aiAnalysis.status())) {
+            return;
+        }
+
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        if (aiAnalysis.analysisData() != null) {
+            if (aiAnalysis.analysisData().score() != null) payload.put("aiScore", aiAnalysis.analysisData().score());
+            if (aiAnalysis.analysisData().tier() != null) payload.put("aiTier", aiAnalysis.analysisData().tier());
+        }
+        if (aiAnalysis.modelVersion() != null) payload.put("modelVersion", aiAnalysis.modelVersion());
+
+        applicationEventPublisher.publish(ApplicationEvent.builder()
+                .applicationId(applicationId)
+                .eventType(ApplicationEventType.AI_ANALYSIS_COMPLETED)
+                .actorId(currentUserId)
+                .actorRole("REVIEW_SERVICE")
+                .payload(payload)
+                .build());
+
+        assignment.setAiEventPublishedAt(LocalDateTime.now());
+        reviewAssignmentRepository.save(assignment);
+    }
+
+    @Transactional
+    public Optional<ReviewWorkspaceResponse> takeNext(UUID reviewerId, TakeNextRequest request) {
+        String region = request == null || request.filters() == null ? null : request.filters().region();
+        Optional<UUID> claimed = applicationRepository.claimNextSubmitted(region);
+        if (claimed.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID applicationId = claimed.get();
+
+        ReviewAssignment assignment = ReviewAssignment.builder()
+                .applicationId(applicationId)
+                .reviewerId(reviewerId)
+                .assignedBy(reviewerId)
+                .assignedAt(LocalDateTime.now())
+                .build();
+        reviewAssignmentRepository.save(assignment);
+
+        Application application = applicationRepository.findDetailedById(applicationId).orElseThrow();
+        if (application.getStatus() == ApplicationStatus.SUBMITTED
+                || application.getStatus() == ApplicationStatus.ENT_VERIFIED) {
+            application.setStatus(ApplicationStatus.UNDER_REVIEW);
+            applicationRepository.save(application);
+        }
+
+        return Optional.of(getWorkspace(applicationId, reviewerId, false));
     }
 
     @Transactional
@@ -107,7 +258,16 @@ public class ReviewService {
                 .orElseThrow(() -> new RuntimeException("Сначала назначьте reviewer на заявку"));
 
         ensureWorkspaceAccess(applicationId, currentUserId, isAdmin, assignment);
-        ensureUniqueCriteria(request.scores());
+        validateJustification(request.justification());
+        validateScores(request.scores());
+
+        int totalScore = computeTotalScore(request.scores());
+        Integer aiScore = fetchAiScoreSnapshot(applicationId);
+
+        if (request.recommendation() == ReviewRecommendation.APPROVE) {
+            ensureCanApprove(applicationId);
+            ensureAiOverrideNoteIfNeeded(totalScore, aiScore, request.aiOverrideNote());
+        }
 
         ReviewAssessment assessment = reviewAssessmentRepository.findByApplicationId(applicationId)
                 .orElseGet(() -> ReviewAssessment.builder()
@@ -119,12 +279,14 @@ public class ReviewService {
         assessment.setRecommendation(request.recommendation());
         assessment.setJustification(request.justification().trim());
         assessment.setAiOverrideNote(normalize(request.aiOverrideNote()));
+        assessment.setTotalScore(totalScore);
+        assessment.setAiScore(aiScore);
         assessment.getScores().clear();
 
         for (ReviewAssessmentRequest.CriterionScoreInput scoreInput : request.scores()) {
             assessment.getScores().add(ReviewScore.builder()
                     .assessment(assessment)
-                    .criterionCode(scoreInput.criterionCode().trim())
+                    .criterionCode(scoreInput.criterionCode())
                     .score(scoreInput.score())
                     .note(normalize(scoreInput.note()))
                     .build());
@@ -141,31 +303,35 @@ public class ReviewService {
     }
 
     @Transactional
-    public void finalizeDecision(UUID applicationId, UUID adminId, ReviewDecisionRequest request) {
-        Application application = findApplicationDetailed(applicationId);
+    public void publishRecommendation(UUID applicationId, UUID currentUserId, boolean isAdmin) {
+        ReviewAssignment assignment = reviewAssignmentRepository.findByApplicationId(applicationId)
+                .orElseThrow(() -> new RuntimeException("Сначала назначьте reviewer на заявку"));
+        ensureWorkspaceAccess(applicationId, currentUserId, isAdmin, assignment);
+
         ReviewAssessment assessment = reviewAssessmentRepository.findByApplicationId(applicationId)
-                .orElseThrow(() -> new RuntimeException("Нельзя принять решение без assessment"));
-        List<Document> documents = documentRepository.findByApplicationIdOrderByUploadedAtDesc(applicationId);
-        ReviewWorkspaceResponse.DocumentSummary documentSummary = ReviewWorkspaceResponse.DocumentSummary.from(documents);
+                .orElseThrow(() -> new RuntimeException("Сначала сохраните assessment"));
 
-        validateDecisionStatus(request.status());
-        validateDecisionAgainstDocuments(request.status(), documentSummary);
-
-        if ((request.status() == ApplicationStatus.REJECTED
-                || request.status() == ApplicationStatus.WAITING_DOCUMENTS)
-                && normalize(request.comment()) == null) {
-            throw new RuntimeException("Для статусов REJECTED и WAITING_DOCUMENTS нужен комментарий");
+        if (assessment.getRecommendation() == null) {
+            throw new RuntimeException("Recommendation не выставлен в assessment");
         }
 
-        application.setStatus(request.status());
-        application.setComment(normalize(request.comment()));
-        applicationRepository.save(application);
+        Integer total = assessment.getTotalScore();
+        Integer ai = assessment.getAiScore();
+        boolean aiOverrideUsed = total != null && ai != null && Math.abs(total - ai) > 20;
 
-        assessment.setFinalStatus(request.status());
-        assessment.setFinalComment(normalize(request.comment()));
-        assessment.setDecidedBy(adminId);
-        assessment.setDecidedAt(LocalDateTime.now());
-        reviewAssessmentRepository.save(assessment);
+        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("recommendation", assessment.getRecommendation().name());
+        if (total != null) payload.put("totalScore", total);
+        if (ai != null) payload.put("aiScore", ai);
+        payload.put("aiOverrideUsed", aiOverrideUsed);
+
+        applicationEventPublisher.publish(ApplicationEvent.builder()
+                .applicationId(applicationId)
+                .eventType(ApplicationEventType.RECOMMENDATION_GIVEN)
+                .actorId(currentUserId)
+                .actorRole("REVIEWER")
+                .payload(payload)
+                .build());
     }
 
     private Application findApplicationDetailed(UUID applicationId) {
@@ -207,46 +373,73 @@ public class ReviewService {
         }
     }
 
-    private void validateDecisionStatus(ApplicationStatus status) {
-        if (status != ApplicationStatus.ENT_VERIFIED
-                && status != ApplicationStatus.UNDER_REVIEW
-                && status != ApplicationStatus.APPROVED
-                && status != ApplicationStatus.REJECTED
-                && status != ApplicationStatus.WAITING_DOCUMENTS) {
-            throw new RuntimeException("Недопустимый статус для решения review-service: " + status);
+    private void validateJustification(String justification) {
+        if (justification == null || justification.trim().isEmpty()) {
+            throw new RuntimeException("Justification обязателен");
         }
     }
 
-    private void validateDecisionAgainstDocuments(
-            ApplicationStatus status,
-            ReviewWorkspaceResponse.DocumentSummary documentSummary
-    ) {
-        if (status == ApplicationStatus.APPROVED && !documentSummary.canApprove()) {
-            if (documentSummary.totalDocuments() == 0) {
-                throw new RuntimeException("Нельзя одобрить заявку без загруженных документов");
-            }
+    private void validateScores(List<ReviewAssessmentRequest.CriterionScoreInput> scores) {
+        if (scores.size() != CriterionCode.values().length) {
             throw new RuntimeException(
-                    "Нельзя одобрить заявку, пока не все документы подтверждены reviewer. " +
-                            "Approved: " + documentSummary.approvedDocuments() +
-                            ", pending: " + documentSummary.pendingDocuments() +
-                            ", rejected: " + documentSummary.rejectedDocuments()
+                    "Нужно ровно " + CriterionCode.values().length + " критериев, передано: " + scores.size()
             );
         }
 
-        if (status == ApplicationStatus.WAITING_DOCUMENTS && !documentSummary.shouldRequestDocuments()) {
-            throw new RuntimeException(
-                    "Статус WAITING_DOCUMENTS допустим только если есть отсутствующие, pending или rejected документы"
-            );
+        EnumSet<CriterionCode> seen = EnumSet.noneOf(CriterionCode.class);
+        for (ReviewAssessmentRequest.CriterionScoreInput input : scores) {
+            CriterionCode code = input.criterionCode();
+            if (!seen.add(code)) {
+                throw new RuntimeException("Критерий дублируется: " + code);
+            }
+            int score = input.score() == null ? -1 : input.score();
+            if (score < 0 || score > code.getMaxScore()) {
+                throw new RuntimeException(
+                        "Оценка для " + code + " должна быть в диапазоне 0.." + code.getMaxScore() + ", получено " + score
+                );
+            }
+        }
+
+        if (!seen.equals(EnumSet.allOf(CriterionCode.class))) {
+            EnumSet<CriterionCode> missing = EnumSet.allOf(CriterionCode.class);
+            missing.removeAll(seen);
+            throw new RuntimeException("Не хватает критериев: " + missing);
         }
     }
 
-    private void ensureUniqueCriteria(List<ReviewAssessmentRequest.CriterionScoreInput> scores) {
-        Set<String> uniqueCriteria = new HashSet<>();
-        for (ReviewAssessmentRequest.CriterionScoreInput score : scores) {
-            String normalized = score.criterionCode().trim().toLowerCase();
-            if (!uniqueCriteria.add(normalized)) {
-                throw new RuntimeException("Критерии не должны дублироваться: " + score.criterionCode());
-            }
+    private int computeTotalScore(List<ReviewAssessmentRequest.CriterionScoreInput> scores) {
+        return scores.stream().mapToInt(ReviewAssessmentRequest.CriterionScoreInput::score).sum();
+    }
+
+    private Integer fetchAiScoreSnapshot(UUID applicationId) {
+        ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis = aiAnalysisClient.getAnalysis(applicationId);
+        if (aiAnalysis == null || aiAnalysis.analysisData() == null) {
+            return null;
+        }
+        return aiAnalysis.analysisData().score();
+    }
+
+    private void ensureCanApprove(UUID applicationId) {
+        List<Document> documents = documentRepository.findByApplicationIdOrderByUploadedAtDesc(applicationId);
+        ReviewWorkspaceResponse.DocumentSummary summary = ReviewWorkspaceResponse.DocumentSummary.from(documents);
+        if (!summary.canApprove()) {
+            throw new RuntimeException("Не все обязательные документы проверены");
+        }
+    }
+
+    private void ensureAiOverrideNoteIfNeeded(int totalScore, Integer aiScore, String aiOverrideNote) {
+        if (aiScore == null) {
+            return;
+        }
+        if (Math.abs(totalScore - aiScore) <= 20) {
+            return;
+        }
+        String note = aiOverrideNote == null ? "" : aiOverrideNote.trim();
+        if (note.length() < 20) {
+            throw new RuntimeException(
+                    "Расхождение с AI больше 20 баллов (" + totalScore + " vs " + aiScore +
+                            "). Опишите причину в aiOverrideNote (минимум 20 символов)."
+            );
         }
     }
 

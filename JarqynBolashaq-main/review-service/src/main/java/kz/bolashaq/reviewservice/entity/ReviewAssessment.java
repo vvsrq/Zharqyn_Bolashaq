@@ -38,6 +38,12 @@ public class ReviewAssessment {
     @Column(name = "ai_override_note", columnDefinition = "TEXT")
     private String aiOverrideNote;
 
+    @Column(name = "total_score")
+    private Integer totalScore;
+
+    @Column(name = "ai_score")
+    private Integer aiScore;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "final_status", length = 50)
     private ApplicationStatus finalStatus;

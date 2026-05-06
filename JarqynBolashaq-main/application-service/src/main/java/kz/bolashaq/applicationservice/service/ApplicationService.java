@@ -72,6 +72,8 @@ public class ApplicationService {
         pd.setCity(req.getCity());
         pd.setAddress(req.getAddress());
         pd.setNationality(req.getNationality());
+        pd.setSocialStatus(req.getSocialStatus());
+        pd.setRegionOfResidence(req.getRegionOfResidence());
         personalDataRepository.save(pd);
 
         if (req.getIin() != null) {

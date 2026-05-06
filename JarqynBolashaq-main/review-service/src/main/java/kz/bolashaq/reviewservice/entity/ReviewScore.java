@@ -25,8 +25,9 @@ public class ReviewScore {
     @JoinColumn(name = "review_id", nullable = false)
     private ReviewAssessment assessment;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "criterion_code", nullable = false, length = 100)
-    private String criterionCode;
+    private CriterionCode criterionCode;
 
     @Column(name = "score", nullable = false)
     private Integer score;

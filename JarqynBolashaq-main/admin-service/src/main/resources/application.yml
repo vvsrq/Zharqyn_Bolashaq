@@ -5,6 +5,9 @@ spring:
   application:
     name: admin-service
 
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
   datasource:
     url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0
     username: "postgres.bjbokockadugtqvvutyj"
@@ -33,6 +36,8 @@ jwt:
 
 app:
   internal-secret: "secret000"
+  events:
+    topic: ${APP_EVENTS_TOPIC:application.events}
 
 logging:
   pattern:

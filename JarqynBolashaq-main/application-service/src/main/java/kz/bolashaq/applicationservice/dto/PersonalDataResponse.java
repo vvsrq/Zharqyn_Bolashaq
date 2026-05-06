@@ -1,6 +1,7 @@
 package kz.bolashaq.applicationservice.dto;
 
 import kz.bolashaq.applicationservice.entity.PersonalData;
+import kz.bolashaq.applicationservice.entity.enums.SocialStatus;
 import lombok.Builder;
 import lombok.Data;
 
@@ -19,6 +20,8 @@ public class PersonalDataResponse {
     private String city;
     private String address;
     private String nationality;
+    private SocialStatus socialStatus;
+    private String regionOfResidence;
 
     public static PersonalDataResponse from(PersonalData pd) {
         if (pd == null) return null;
@@ -32,6 +35,8 @@ public class PersonalDataResponse {
                 .city(pd.getCity())
                 .address(pd.getAddress())
                 .nationality(pd.getNationality())
+                .socialStatus(pd.getSocialStatus())
+                .regionOfResidence(pd.getRegionOfResidence())
                 .build();
     }
 }

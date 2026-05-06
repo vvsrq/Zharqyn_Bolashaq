@@ -3,13 +3,16 @@ package kz.bolashaq.adminservice.controller;
 import jakarta.validation.Valid;
 import kz.bolashaq.adminservice.dto.*;
 import kz.bolashaq.adminservice.entity.ApplicationStatus;
+import kz.bolashaq.adminservice.service.AdminPanelService;
 import kz.bolashaq.adminservice.service.AdminService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -18,6 +21,7 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final AdminPanelService adminPanelService;
 
     // ─── Applications ─────────────────────────────────────────────────────────
 
@@ -43,19 +47,46 @@ public class AdminController {
     @PatchMapping("/applications/{id}/status")
     public ResponseEntity<ApiResponse> updateStatus(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateStatusRequest request
+            @Valid @RequestBody UpdateStatusRequest request,
+            Authentication auth
     ) {
-        adminService.updateStatus(id, request.status());
+        adminService.updateStatus(id, request.status(), extractUserId(auth));
         return ResponseEntity.ok(new ApiResponse("ok", "Статус заявки обновлён."));
     }
 
     @PostMapping("/applications/{id}/comment")
     public ResponseEntity<ApiResponse> addComment(
             @PathVariable UUID id,
-            @Valid @RequestBody AddCommentRequest request
+            @Valid @RequestBody AddCommentRequest request,
+            Authentication auth
     ) {
-        adminService.addComment(id, request.comment());
+        adminService.addComment(id, request.comment(), extractUserId(auth));
         return ResponseEntity.ok(new ApiResponse("ok", "Комментарий добавлен."));
+    }
+
+    // ─── Panel decision + analytics ───────────────────────────────────────────
+
+    @GetMapping("/panel/recommendations")
+    public ResponseEntity<List<PanelRecommendationItem>> getRecommendations(
+            @RequestParam(required = false) String cycleId,
+            @RequestParam(required = false) String region,
+            @RequestParam(required = false) UUID programId
+    ) {
+        return ResponseEntity.ok(adminPanelService.getRecommendations(region, programId));
+    }
+
+    @PostMapping("/panel/finalize")
+    public ResponseEntity<ApiResponse> finalize(
+            @Valid @RequestBody PanelFinalizeRequest request,
+            Authentication auth
+    ) {
+        adminPanelService.finalize(request, extractUserId(auth));
+        return ResponseEntity.ok(new ApiResponse("ok", "Решения зафиксированы."));
+    }
+
+    @GetMapping("/analytics")
+    public ResponseEntity<AnalyticsResponse> getAnalytics() {
+        return ResponseEntity.ok(adminPanelService.getAnalytics());
     }
 
     // ─── User management ──────────────────────────────────────────────────────
@@ -65,5 +96,9 @@ public class AdminController {
         adminService.assignRole(request.email(), request.roleName());
         return ResponseEntity.ok(new ApiResponse("ok",
                 "Роль " + request.roleName() + " выдана пользователю " + request.email()));
+    }
+
+    private UUID extractUserId(Authentication auth) {
+        return UUID.fromString(auth.getName());
     }
 }

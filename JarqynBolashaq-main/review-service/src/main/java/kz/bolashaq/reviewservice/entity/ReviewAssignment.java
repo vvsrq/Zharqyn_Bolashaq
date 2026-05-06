@@ -31,4 +31,7 @@ public class ReviewAssignment {
     @Column(name = "assigned_at", nullable = false)
     @Builder.Default
     private LocalDateTime assignedAt = LocalDateTime.now();
+
+    @Column(name = "ai_event_published_at")
+    private LocalDateTime aiEventPublishedAt;
 }

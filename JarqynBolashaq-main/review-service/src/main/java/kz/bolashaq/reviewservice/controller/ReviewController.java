@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kz.bolashaq.reviewservice.dto.*;
+import kz.bolashaq.reviewservice.entity.ApplicationStatus;
 import kz.bolashaq.reviewservice.service.ReviewService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,29 @@ public class ReviewController {
     @GetMapping("/assignments/me")
     public ResponseEntity<List<ReviewApplicationListItem>> getMyAssignments(Authentication auth) {
         return ResponseEntity.ok(reviewService.getMyAssignments(extractUserId(auth)));
+    }
+
+    @GetMapping("/queue")
+    public ResponseEntity<List<ReviewQueueItem>> getQueue(
+            @RequestParam(required = false) String region,
+            @RequestParam(required = false) String aiTier,
+            @RequestParam(required = false) Boolean hasAllDocs,
+            @RequestParam(required = false) ApplicationStatus status,
+            Authentication auth
+    ) {
+        return ResponseEntity.ok(
+                reviewService.getQueue(extractUserId(auth), region, aiTier, hasAllDocs, status)
+        );
+    }
+
+    @PostMapping("/queue/take-next")
+    public ResponseEntity<ReviewWorkspaceResponse> takeNext(
+            @RequestBody(required = false) TakeNextRequest request,
+            Authentication auth
+    ) {
+        return reviewService.takeNext(extractUserId(auth), request)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/applications/{applicationId}")
@@ -57,14 +81,13 @@ public class ReviewController {
         );
     }
 
-    @PostMapping("/applications/{applicationId}/decision")
-    public ResponseEntity<ApiResponse> finalizeDecision(
+    @PostMapping("/applications/{applicationId}/recommendation")
+    public ResponseEntity<ApiResponse> giveRecommendation(
             @PathVariable UUID applicationId,
-            @Valid @RequestBody ReviewDecisionRequest request,
             Authentication auth
     ) {
-        reviewService.finalizeDecision(applicationId, extractUserId(auth), request);
-        return ResponseEntity.ok(new ApiResponse("ok", "Решение по заявке сохранено."));
+        reviewService.publishRecommendation(applicationId, extractUserId(auth), isAdmin(auth));
+        return ResponseEntity.ok(new ApiResponse("ok", "Рекомендация опубликована."));
     }
 
     private UUID extractUserId(Authentication auth) {

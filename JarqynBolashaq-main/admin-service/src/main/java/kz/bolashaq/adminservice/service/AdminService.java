@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -32,6 +33,7 @@ public class AdminService {
     private final AdminUserRepository userRepository;
     private final AdminRoleRepository roleRepository;
     private final StringRedisTemplate redisTemplate;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     private static final String REFRESH_TOKEN_PREFIX = "refresh_token:";
 
@@ -56,21 +58,40 @@ public class AdminService {
     }
 
     @Transactional
-    public void updateStatus(UUID id, ApplicationStatus newStatus) {
+    public void updateStatus(UUID id, ApplicationStatus newStatus, UUID adminId) {
         Application app = applicationRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + id));
-        log.info("Смена статуса заявки {}: {} → {}", id, app.getStatus(), newStatus);
+        ApplicationStatus prev = app.getStatus();
+        log.info("Смена статуса заявки {}: {} → {}", id, prev, newStatus);
         app.setStatus(newStatus);
         applicationRepository.save(app);
+
+        applicationEventPublisher.publish(ApplicationEvent.builder()
+                .applicationId(id)
+                .eventType(ApplicationEventType.STATUS_CHANGED)
+                .actorId(adminId)
+                .actorRole("ADMIN")
+                .fromStatus(prev == null ? null : prev.name())
+                .toStatus(newStatus.name())
+                .build());
     }
 
     @Transactional
-    public void addComment(UUID id, String comment) {
+    public void addComment(UUID id, String comment, UUID adminId) {
         Application app = applicationRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + id));
         log.info("Добавление комментария к заявке {}", id);
         app.setComment(comment);
         applicationRepository.save(app);
+
+        applicationEventPublisher.publish(ApplicationEvent.builder()
+                .applicationId(id)
+                .eventType(ApplicationEventType.COMMENT_ADDED)
+                .actorId(adminId)
+                .actorRole("ADMIN")
+                .comment(comment)
+                .payload(Map.of("source", "admin"))
+                .build());
     }
 
     @Transactional
