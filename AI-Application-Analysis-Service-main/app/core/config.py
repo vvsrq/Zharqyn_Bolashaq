@@ -11,6 +11,11 @@ class Settings(BaseSettings):
     RABBITMQ_URL: str
     GEMINI_API_KEY: Optional[str] = None
 
+    # Shared-secret для запросов от Java gateway/admin-service.
+    # Проверяется в /api/v1/admin/ai/**. Если не задан — middleware
+    # пропустит запросы (только для локальной разработки).
+    APP_INTERNAL_SECRET: Optional[str] = None
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 

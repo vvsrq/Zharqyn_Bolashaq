@@ -10,11 +10,18 @@ from sqlalchemy.future import select
 
 from app.core.config import settings
 from app.core.database import get_db, engine
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+
 from app.consumers.rmq_consumer import start_consumer
 from app.models.analysis import Base, AIAnalysisRecord
 from app.schemas.analysis import AIAnalysisResponse
 from app.api.routes import router as career_router
+from app.api.admin_routes import router as admin_router
 from app.core.logger import setup_logger
+from app.core.rate_limit import limiter
+from app.services.faq_prompts import load_kb
 
 setup_logger()
 
@@ -27,7 +34,10 @@ async def lifespan(app: FastAPI):
         await conn.execute(text("CREATE SCHEMA IF NOT EXISTS ai_analysis"))
         await conn.run_sync(Base.metadata.create_all)
 
-    # 2. Запускаем RabbitMQ консьюмер как фоновую задачу
+    # 2. Прогреваем FAQ knowledge base (читаем с диска, кладём в in-memory кэш)
+    load_kb()
+
+    # 3. Запускаем RabbitMQ консьюмер как фоновую задачу
     consumer_task = asyncio.create_task(start_consumer())
 
     yield  # Приложение работает...
@@ -45,7 +55,12 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Rate limiter: 30 req/min на эндпоинты с тяжёлыми LLM-вызовами
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 app.include_router(career_router)
+app.include_router(admin_router)
 
 @app.get("/api/v1/health")
 async def health_check():
