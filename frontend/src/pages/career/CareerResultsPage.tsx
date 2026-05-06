@@ -1,6 +1,6 @@
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { CareerResult } from '@/types/career';
-import { Target, Sparkles, BookOpen, ChevronRight, MessageCircle } from 'lucide-react';
+import { Sparkles, BookOpen, ChevronRight, MessageCircle } from 'lucide-react';
 
 export function CareerResultsPage() {
   const location = useLocation();
