@@ -420,6 +420,21 @@ services:
       retries: 10
       start_period: 30s
 
+  telegram-bot:
+    build: 
+      context: ./telegram-bot-service
+    container_name: telegram-bot
+    env_file: 
+      - .env  
+    depends_on:
+      - redis
+      - kafka
+      - gateway-ms
+      - ai-analysis-service
+    restart: unless-stopped
+    networks:
+      - bolashaq-network
+
   gateway-ms:
     <<: *service-defaults
     build:
