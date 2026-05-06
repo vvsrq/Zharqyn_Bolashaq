@@ -9,5 +9,6 @@
     <include file="db/changelog/changes/v2_add_achievements_table.sql"/>
     <include file="db/changelog/changes/v3_add_narrative_fields.sql"/>
     <include file="db/changelog/changes/v4_create_status_history.sql"/>
+    <include file="db/changelog/changes/v5_add_applicant_demographics.sql"/>
 
 </databaseChangeLog>

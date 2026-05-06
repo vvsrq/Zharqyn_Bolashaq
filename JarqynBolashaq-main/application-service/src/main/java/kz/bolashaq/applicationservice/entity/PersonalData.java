@@ -1,6 +1,7 @@
 package kz.bolashaq.applicationservice.entity;
 
 import jakarta.persistence.*;
+import kz.bolashaq.applicationservice.entity.enums.SocialStatus;
 import lombok.*;
 
 import java.time.LocalDate;
@@ -49,4 +50,11 @@ public class PersonalData {
 
     @Column(name = "nationality", length = 100)
     private String nationality;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "social_status", length = 50)
+    private SocialStatus socialStatus;
+
+    @Column(name = "region_of_residence", length = 100)
+    private String regionOfResidence;
 }

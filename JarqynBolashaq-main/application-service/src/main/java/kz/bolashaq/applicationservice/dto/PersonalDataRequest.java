@@ -2,6 +2,7 @@ package kz.bolashaq.applicationservice.dto;
 
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import kz.bolashaq.applicationservice.entity.enums.SocialStatus;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -35,4 +36,9 @@ public class PersonalDataRequest {
 
     @Pattern(regexp = "^[0-9]{12}$", message = "ИИН должен содержать 12 цифр")
     private String iin;
+
+    private SocialStatus socialStatus;
+
+    @Size(max = 100)
+    private String regionOfResidence;
 }

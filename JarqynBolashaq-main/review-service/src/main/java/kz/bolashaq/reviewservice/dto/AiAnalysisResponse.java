@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Data
@@ -45,5 +46,15 @@ public class AiAnalysisResponse {
 
         @JsonProperty("reviewer_support_notes")
         private String reviewerSupportNotes;
+
+        private Integer score;
+
+        private String tier;
+
+        @JsonProperty("per_criterion_scores")
+        private Map<String, Integer> perCriterionScores;
+
+        @JsonProperty("per_criterion_reasoning")
+        private Map<String, String> perCriterionReasoning;
     }
 }

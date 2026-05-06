@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -70,7 +71,11 @@ public record ReviewWorkspaceResponse(
             String statedGoals,
             List<String> missingInformationFlags,
             List<String> consistencyWarnings,
-            String reviewerSupportNotes
+            String reviewerSupportNotes,
+            Integer score,
+            String tier,
+            Map<String, Integer> perCriterionScores,
+            Map<String, String> perCriterionReasoning
     ) {
         static AnalysisData from(AiAnalysisResponse.AnalysisData analysisData) {
             if (analysisData == null) {
@@ -83,7 +88,11 @@ public record ReviewWorkspaceResponse(
                     analysisData.getStatedGoals(),
                     analysisData.getMissingInformationFlags() == null ? List.of() : analysisData.getMissingInformationFlags(),
                     analysisData.getConsistencyWarnings() == null ? List.of() : analysisData.getConsistencyWarnings(),
-                    analysisData.getReviewerSupportNotes()
+                    analysisData.getReviewerSupportNotes(),
+                    analysisData.getScore(),
+                    analysisData.getTier(),
+                    analysisData.getPerCriterionScores() == null ? Map.of() : analysisData.getPerCriterionScores(),
+                    analysisData.getPerCriterionReasoning() == null ? Map.of() : analysisData.getPerCriterionReasoning()
             );
         }
     }
@@ -191,7 +200,9 @@ public record ReviewWorkspaceResponse(
             String phone,
             String city,
             String address,
-            String nationality
+            String nationality,
+            SocialStatus socialStatus,
+            String regionOfResidence
     ) {
         static PersonalDataDetail from(PersonalData personalData) {
             if (personalData == null) {
@@ -206,7 +217,9 @@ public record ReviewWorkspaceResponse(
                     personalData.getPhone(),
                     personalData.getCity(),
                     personalData.getAddress(),
-                    personalData.getNationality()
+                    personalData.getNationality(),
+                    personalData.getSocialStatus(),
+                    personalData.getRegionOfResidence()
             );
         }
     }
@@ -338,6 +351,8 @@ public record ReviewWorkspaceResponse(
             ReviewRecommendation recommendation,
             String justification,
             String aiOverrideNote,
+            Integer totalScore,
+            Integer aiScore,
             ApplicationStatus finalStatus,
             String finalComment,
             UUID decidedBy,
@@ -357,6 +372,8 @@ public record ReviewWorkspaceResponse(
                     assessment.getRecommendation(),
                     assessment.getJustification(),
                     assessment.getAiOverrideNote(),
+                    assessment.getTotalScore(),
+                    assessment.getAiScore(),
                     assessment.getFinalStatus(),
                     assessment.getFinalComment(),
                     assessment.getDecidedBy(),
@@ -372,7 +389,7 @@ public record ReviewWorkspaceResponse(
 
     public record ScoreDetail(
             UUID id,
-            String criterionCode,
+            CriterionCode criterionCode,
             Integer score,
             String note
     ) {
