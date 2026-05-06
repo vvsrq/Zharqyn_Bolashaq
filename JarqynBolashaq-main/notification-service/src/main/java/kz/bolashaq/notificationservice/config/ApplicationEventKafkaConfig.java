@@ -14,10 +14,7 @@ import org.springframework.kafka.support.serializer.JsonDeserializer;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Отдельный consumer-factory для application.events — чтобы не пересекаться
- * с существующим notification-otp-topic (у того свой default через application.yml).
- */
+
 @Configuration
 public class ApplicationEventKafkaConfig {
 

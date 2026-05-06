@@ -10,10 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
-/**
- * Слушает application.events и шлёт email кандидату на ключевые события.
- * Email берём из payload (его кладёт application-service).
- */
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -50,8 +47,7 @@ public class ApplicationEventConsumer {
                 }
             }
             default -> {
-                // прочие события не шлём в email (timeline пишется в БД через
-                // application-service consumer)
+                
             }
         }
     }

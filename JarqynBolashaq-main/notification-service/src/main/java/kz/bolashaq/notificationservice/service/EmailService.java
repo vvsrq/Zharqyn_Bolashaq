@@ -121,9 +121,6 @@ public class EmailService {
             mailSender.send(message);
             log.info("Письмо [{}] отправлено на {}", tag, maskEmail(to));
         } catch (MessagingException | MailException e) {
-            // Раньше OTP кидал RuntimeException → Kafka делала бесконечный retry.
-            // Для статус-уведомлений это плохо: одно битое письмо тормозит весь поток.
-            // Логируем и едем дальше; для критичных писем (OTP) сохраняем старое поведение.
             if (retryOnSmtpFail) {
                 log.error("Ошибка SMTP [{}] на {}: {}", tag, maskEmail(to), e.getMessage());
                 throw new RuntimeException("Не удалось отправить email. Kafka сделает retry.", e);

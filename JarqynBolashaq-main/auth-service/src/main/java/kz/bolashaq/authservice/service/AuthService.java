@@ -270,7 +270,6 @@ public class AuthService {
                 throw new RuntimeException("Аккаунт деактивирован.");
             }
 
-            // 4. Генерируем НАШИ токены (JWT Access + Refresh)
             String accessToken = jwtService.generateToken(user);
             String refreshToken = java.util.UUID.randomUUID().toString();
 

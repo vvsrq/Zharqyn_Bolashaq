@@ -1,9 +1,5 @@
 package kz.bolashaq.notificationservice.dto;
 
-/**
- * Копия enum из application-service.
- * Когда вынесем shared module — заменить на импорт.
- */
 public enum ApplicationEventType {
     SUBMITTED,
     AI_ANALYSIS_COMPLETED,
