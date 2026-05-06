@@ -31,3 +31,10 @@ tz/
 REPORT.txt
 **/bin/
 bin/
+
+# Gradle internal state — never track
+**/.gradle/
+.gradle/
+
+# Gradle build outputs (Spring Boot fat JARs, processed resources, etc.)
+**/build/

@@ -1,3 +1,10 @@
 .env
 **/bin/
 bin/
+
+# Gradle internal state — never track
+**/.gradle/
+.gradle/
+
+# Gradle build output
+**/build/
