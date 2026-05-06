@@ -1,3 +1,4 @@
+# app/services/llm_service.py
 import asyncio
 import json
 import logging
@@ -9,10 +10,8 @@ from app.schemas.analysis import AIAnalysisLLMOutput
 
 logger = logging.getLogger(__name__)
 
-
 class AIServiceConfigurationError(RuntimeError):
     pass
-
 
 class AIService:
     def __init__(self):
@@ -26,7 +25,7 @@ class AIService:
             raise AIServiceConfigurationError("GEMINI_API_KEY is not configured")
 
         genai.configure(api_key=settings.GEMINI_API_KEY)
-        self._model = genai.GenerativeModel("gemini-1.5-flash")
+        self._model = genai.GenerativeModel("gemini-2.5-flash")
         return self._model
 
     @staticmethod
@@ -45,11 +44,11 @@ class AIService:
         if text:
             return text
 
-        candidates = getattr(response, "candidates", []) or []
-        parts = []
+        candidates = getattr(response, "candidates",[]) or []
+        parts =[]
         for candidate in candidates:
             content = getattr(candidate, "content", None)
-            for part in getattr(content, "parts", []) or []:
+            for part in getattr(content, "parts", []) or[]:
                 part_text = getattr(part, "text", None)
                 if part_text:
                     parts.append(part_text)
@@ -57,13 +56,29 @@ class AIService:
 
     async def analyze_application(self, essay_text: str, motivation_text: str) -> AIAnalysisLLMOutput:
         """
-        Анализирует документы студента и возвращает структурированный JSON
+        Анализирует документы студента, возвращает структурированный JSON со скорингом.
+        Расчет `tier` и перепроверка `score` происходят на уровне Python.
         """
         prompt = (
-            "You are an AI assistant helping a human reviewer evaluate educational grant applications in Kazakhstan. "
-            "Your role is STRICTLY ADVISORY. You do not make final decisions or calculate scores. "
-            "Extract factual information, summarize the text objectively, and highlight potential missing info or inconsistencies. "
-            "Never express opinions on whether the applicant deserves the grant.\n\n"
+            "You are an AI assistant helping a human reviewer evaluate educational grant applications in Kazakhstan.\n"
+            "CRITICAL: This score is a starting point for the human reviewer, NOT a decision. "
+            "The reviewer will set their own scores and may override yours.\n\n"
+            "Evaluate the applicant based on 5 criteria:\n"
+            "1. ENT_SCORE (0-25)\n"
+            "2. GPA (0-15)\n"
+            "3. ACHIEVEMENTS (0-20)\n"
+            "4. MOTIVATION (0-25)\n"
+            "5. SOCIAL_STATUS (0-15)\n\n"
+            "RULES:\n"
+            "- Provide `per_criterion_reasoning` with EXACTLY ONE sentence per criterion explaining the score.\n"
+            "- If data is missing (e.g. empty texts), set ALL scores to 0, and explain in `reviewer_support_notes` that data is insufficient.\n\n"
+            "FEW-SHOT EXAMPLES:\n"
+            "Example 1 (STRONG):\n"
+            "Context: Top student, GPA 4.0, ENT 135, won national Olympiad, orphan.\n"
+            "Output scores: ENT_SCORE: 25, GPA: 15, ACHIEVEMENTS: 20, MOTIVATION: 20, SOCIAL_STATUS: 15. Total Score: 95.\n\n"
+            "Example 2 (WEAK):\n"
+            "Context: Low motivation, GPA 2.1, ENT 60, no achievements mentioned, normal social status.\n"
+            "Output scores: ENT_SCORE: 10, GPA: 5, ACHIEVEMENTS: 0, MOTIVATION: 10, SOCIAL_STATUS: 0. Total Score: 25.\n\n"
             "Analyze the following application materials and return ONLY valid JSON with this exact structure:\n"
             "{{\n"
             '  "summary": "string",\n'
@@ -71,12 +86,13 @@ class AIService:
             '  "stated_goals": "string",\n'
             '  "missing_information_flags": ["string"],\n'
             '  "consistency_warnings": ["string"],\n'
-            '  "reviewer_support_notes": "string"\n'
+            '  "reviewer_support_notes": "string",\n'
+            '  "score": 0,\n'
+            '  "per_criterion_scores": {{"ENT_SCORE": 0, "GPA": 0, "ACHIEVEMENTS": 0, "MOTIVATION": 0, "SOCIAL_STATUS": 0}},\n'
+            '  "per_criterion_reasoning": {{"ENT_SCORE": "string", "GPA": "string", "ACHIEVEMENTS": "string", "MOTIVATION": "string", "SOCIAL_STATUS": "string"}}\n'
             "}}\n\n"
-            "Please analyze the following application materials.\n\n"
-            "=== ESSAY ===\n{essay}\n\n"
-            "=== MOTIVATION LETTER ===\n{motivation}\n\n"
-            "Return JSON only, with no markdown, code fences, or extra commentary."
+            "=== ESSAY / DATA ===\n{essay}\n\n"
+            "=== MOTIVATION LETTER ===\n{motivation}\n"
         ).format(essay=essay_text, motivation=motivation_text)
 
         try:
@@ -85,9 +101,10 @@ class AIService:
                 model.generate_content,
                 prompt,
                 generation_config={
-                    "temperature": 0.2,
+                    "temperature": 0.1,
                     "candidate_count": 1,
                     "max_output_tokens": 2048,
+                    "response_mime_type": "application/json",
                 },
             )
             raw_text = self._response_text(response)
@@ -95,7 +112,28 @@ class AIService:
                 raise RuntimeError("Gemini returned an empty response")
 
             payload = json.loads(self._extract_json_text(raw_text))
+
+            # --- Логика ТЗ (Python-side) ---
+            # 1. Перепроверяем сумму
+            scores = payload.get("per_criterion_scores", {})
+            calculated_score = (
+                scores.get("ENT_SCORE", 0) + 
+                scores.get("GPA", 0) + 
+                scores.get("ACHIEVEMENTS", 0) + 
+                scores.get("MOTIVATION", 0) + 
+                scores.get("SOCIAL_STATUS", 0)
+            )
+            payload["score"] = calculated_score
+
+            # 2. Вычисляем Tier
+            if calculated_score >= 80:
+                payload["tier"] = "STRONG"
+            elif calculated_score >= 50:
+                payload["tier"] = "MEDIUM"
+            else:
+                payload["tier"] = "WEAK"
+
             return AIAnalysisLLMOutput.model_validate(payload)
         except Exception as e:
             logger.error(f"Error during LLM analysis: {str(e)}")
-            raise
+            raise   
