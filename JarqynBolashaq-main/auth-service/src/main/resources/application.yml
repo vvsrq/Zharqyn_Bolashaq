@@ -1,61 +1,3 @@
-#server:
-#  port: 8081
-#
-#spring:
-#  application:
-#    name: auth-service
-#
-#  datasource:
-#    url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:5432/postgres?sslmode=require
-#    username: "postgres.bjbokockadugtqvvutyj"
-#    password: "GaDf3wZR4m3b2qSP"
-#    driver-class-name: org.postgresql.Driver
-#
-#  jpa:
-#    hibernate:
-#      ddl-auto: validate
-#    show-sql: true
-#
-#  liquibase:
-#    change-log: classpath:db/changelog/db.changelog-master.xml
-#    enabled: true
-#
-#  data:
-#    redis:
-#      host: localhost
-#      port: 6379
-#
-#  kafka:
-#    bootstrap-servers: localhost:9092
-#    producer:
-#      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-#      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-#
-#  security:
-#    oauth2:
-#      client:
-#        registration:
-#          google:
-#            client-id: "${GOOGLE_CLIENT_ID:пусто}" # заглушка пока
-#            client-secret: "${GOOGLE_CLIENT_SECRET}"
-#            scope: email, profile
-#
-#grpc:
-#  server:
-#    port: 9091 # Порт для внутренних вызовов gRPC
-#
-#logging:
-#  pattern:
-#    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%c{1}]){cyan} : %msg%n"
-#  level:
-#    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
-#    org.hibernate.orm.deprecation: ERROR
-#jwt:
-#  secret: "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970"
-#  # Access токен живет 15 минут
-#  expiration: 900000
-
-
 server:
   port: 8081
 
@@ -118,13 +60,13 @@ logging:
     org.hibernate.orm.deprecation: ERROR
 
 jwt:
-  secret: "${JWT_SECRET_FOR_MICROSERVICES}"
+  secret: ${JWT_SECRET_FOR_MICROSERVICES}
   # Access токен живет 15 минут
   expiration: 900000
 
 
 app:
-  internal-secret: "secret000"
+  internal-secret: ${APP_INTERNAL_SECRET_FOR_MICROSERVICES}
 
 springdoc:
   api-docs:

@@ -37,10 +37,10 @@ spring:
     password: "GaDf3wZR4m3b2qSP"
 
 jwt:
-  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+  secret: ${JWT_SECRET_FOR_MICROSERVICES}
 
 app:
-  internal-secret: secret000
+  internal-secret: ${APP_INTERNAL_SECRET_FOR_MICROSERVICES}
   minio:
     endpoint: ${APP_MINIO_ENDPOINT:http://localhost:9000}
     access-key: ${APP_MINIO_ACCESS_KEY:minioadmin}

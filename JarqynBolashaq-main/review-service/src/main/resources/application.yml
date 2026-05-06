@@ -38,10 +38,10 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6379}
 
 jwt:
-  secret: "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970"
+  secret: ${JWT_SECRET_FOR_MICROSERVICES}
 
 app:
-  internal-secret: "secret000"
+  internal-secret: ${APP_INTERNAL_SECRET_FOR_MICROSERVICES}
   ai-analysis:
     base-url: ${APP_AI_ANALYSIS_BASE_URL:http://localhost:8000}
   events:
