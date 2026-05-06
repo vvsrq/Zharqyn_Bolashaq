@@ -179,6 +179,13 @@ export interface ApplicationListItem {
   updatedAt: string;
 }
 
+export interface ApplicationHistoryItem {
+  id: string;
+  status: ApplicationStatus;
+  comment?: string | null;
+  changedAt: string;
+}
+
 // ==================== Catalog ====================
 
 export interface University {
@@ -277,6 +284,29 @@ export interface AssignRoleRequest {
   email: string;
   roleName: string;
 }
+
+// ==================== Manager AI & Analytics ====================
+export interface ApplicationRef {
+  id: string;
+  applicantName: string;
+  status: ApplicationStatus;
+  aiScore?: number;
+}
+
+export interface AiAssistResponse {
+  answer: string;
+  applications: ApplicationRef[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+}
+
+export interface AdminAnalyticsResponse {
+  totalApps: number;
+  conversionRate: number; // процент одобренных
+  avgAiScore: number;
+  appsByStatus: { status: ApplicationStatus; count: number }[];
+  appsByRegion: { region: string; count: number }[];
+  topRejectionReasons: { reason: string; count: number }[];
+}admin
 
 // ==================== Review ====================
 

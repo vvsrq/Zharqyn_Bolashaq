@@ -5,6 +5,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { AppRole } from '@/types';
 import { PageLoader } from '@/components/ui';
 import { getHomeRoute, hasRole } from '@/utils/auth';
+import { FaqChatWidget } from '../common/FaqChatWidget';
 
 export function MainLayout() {
   return (
@@ -19,8 +20,13 @@ export function MainLayout() {
 }
 
 export function DashboardLayout() {
+  const { user } = useAuthStore();
+
+  const showFaq =
+    user && !hasRole(user, 'ADMIN') && !hasRole(user, 'REVIEWER');
+
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col relative">
       <Header />
       <main className="flex-1 bg-surface-50">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -28,6 +34,8 @@ export function DashboardLayout() {
         </div>
       </main>
       <Footer />
+
+      {showFaq && <FaqChatWidget />}
     </div>
   );
 }
