@@ -14,5 +14,6 @@ public enum ApplicationEventType {
     RECOMMENDATION_GIVEN,
     FINAL_DECISION,
     COMMENT_ADDED,
-    STATUS_CHANGED
+    STATUS_CHANGED,
+    CAREER_LINKED
 }
