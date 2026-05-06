@@ -1,651 +1,244 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { reviewApi } from '@/api/review';
 import { documentsApi } from '@/api/documents';
 import { AiAnalysisCard } from '@/components/review/AiAnalysisCard';
-import { PageLoader, Spinner, StatusBadge } from '@/components/ui';
-import type {
-  ApplicationDocument,
-  ApplicationStatus,
-  DocumentVerificationStatus,
-  ReviewRecommendation,
-  ReviewScoreDetail,
-  ReviewWorkspace,
-} from '@/types';
-import {
-  ACHIEVEMENT_CATEGORY_LABELS,
-  ACHIEVEMENT_LEVEL_LABELS,
-  ACHIEVEMENT_RESULT_LABELS,
-  DOCUMENT_TYPE_LABELS,
-  DOCUMENT_VERIFICATION_COLORS,
-  DOCUMENT_VERIFICATION_LABELS,
-  REVIEW_RECOMMENDATION_COLORS,
-  REVIEW_RECOMMENDATION_LABELS,
-  STATUS_LABELS,
-  downloadBlob,
-  formatDateTime,
-} from '@/utils/helpers';
-import { ArrowLeft, Download, Save } from 'lucide-react';
+import { PageLoader, Spinner } from '@/components/ui';
+import type { ReviewWorkspace, ReviewRecommendation } from '@/types';
+import { DOCUMENT_TYPE_LABELS, DOCUMENT_VERIFICATION_COLORS, DOCUMENT_VERIFICATION_LABELS } from '@/utils/helpers';
+import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-const DEFAULT_CRITERIA = [
-  { criterionCode: 'ACADEMIC_MERIT', label: 'Академические показатели' },
-  { criterionCode: 'ACHIEVEMENTS', label: 'Достижения и активность' },
-  { criterionCode: 'MOTIVATION', label: 'Мотивация и цели' },
-  { criterionCode: 'DOCUMENT_COMPLETENESS', label: 'Полнота и качество документов' },
+const CRITERIA =[
+  { code: 'ENT_SCORE', label: 'Балл ЕНТ', max: 25 },
+  { code: 'GPA', label: 'GPA', max: 15 },
+  { code: 'ACHIEVEMENTS', label: 'Достижения', max: 20 },
+  { code: 'MOTIVATION', label: 'Мотивация', max: 25 },
+  { code: 'SOCIAL_STATUS', label: 'Соц. статус', max: 15 },
 ];
-
-type CriterionDraft = {
-  criterionCode: string;
-  label: string;
-  score: number;
-  note: string;
-};
-
-type DocumentDraft = {
-  status: DocumentVerificationStatus;
-  reviewComment: string;
-};
-
-function buildCriterionDrafts(existingScores?: ReviewScoreDetail[] | null): CriterionDraft[] {
-  const existingMap = new Map((existingScores || []).map((item) => [item.criterionCode, item]));
-  const drafts = DEFAULT_CRITERIA.map((criterion) => {
-    const existing = existingMap.get(criterion.criterionCode);
-    return {
-      criterionCode: criterion.criterionCode,
-      label: criterion.label,
-      score: existing?.score ?? 0,
-      note: existing?.note ?? '',
-    };
-  });
-
-  for (const score of existingScores || []) {
-    if (!DEFAULT_CRITERIA.find((criterion) => criterion.criterionCode === score.criterionCode)) {
-      drafts.push({
-        criterionCode: score.criterionCode,
-        label: score.criterionCode,
-        score: score.score,
-        note: score.note ?? '',
-      });
-    }
-  }
-
-  return drafts;
-}
 
 export function ReviewerWorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const [workspace, setWorkspace] = useState<ReviewWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
-  const [savingAssessment, setSavingAssessment] = useState(false);
-  const [savingDecision, setSavingDecision] = useState(false);
-  const [verifyingDocumentId, setVerifyingDocumentId] = useState<string | null>(null);
+  
+  const [scores, setScores] = useState<Record<string, number>>({ ENT_SCORE: 0, GPA: 0, ACHIEVEMENTS: 0, MOTIVATION: 0, SOCIAL_STATUS: 0 });
   const [recommendation, setRecommendation] = useState<ReviewRecommendation>('REQUEST_DOCUMENTS');
   const [justification, setJustification] = useState('');
-  const [aiOverrideNote, setAiOverrideNote] = useState('');
-  const [decisionStatus, setDecisionStatus] = useState<ApplicationStatus>('WAITING_DOCUMENTS');
-  const [decisionComment, setDecisionComment] = useState('');
-  const [scores, setScores] = useState<CriterionDraft[]>(buildCriterionDrafts());
-  const [documentDrafts, setDocumentDrafts] = useState<Record<string, DocumentDraft>>({});
+  const[aiOverrideNote, setAiOverrideNote] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!id) {
-      return;
-    }
+  useEffect(() => { loadWorkspace(); }, [id]);
 
-    void loadWorkspace(id);
-  }, [id]);
-
-  const application = workspace?.application;
-  const documents = workspace?.documents || [];
-
-  const generalDocuments = useMemo(
-    () => documents.filter((doc) => !doc.achievementId),
-    [documents]
-  );
-
-  const getAchievementDocuments = (achievementId?: string) =>
-    achievementId ? documents.filter((doc) => doc.achievementId === achievementId) : [];
-
-  const syncLocalState = (data: ReviewWorkspace) => {
-    setRecommendation(
-      data.assessment?.recommendation ??
-        (data.documentSummary.canApprove ? 'APPROVE' : 'REQUEST_DOCUMENTS')
-    );
-    setJustification(data.assessment?.justification ?? '');
-    setAiOverrideNote(data.assessment?.aiOverrideNote ?? '');
-    setDecisionStatus(
-      data.assessment?.finalStatus ??
-        (data.documentSummary.canApprove ? 'APPROVED' : 'WAITING_DOCUMENTS')
-    );
-    setDecisionComment(data.assessment?.finalComment ?? '');
-    setScores(buildCriterionDrafts(data.assessment?.scores));
-    setDocumentDrafts(
-      Object.fromEntries(
-        data.documents.map((doc) => [
-          doc.id,
-          {
-            status: doc.verificationStatus || 'PENDING',
-            reviewComment: doc.reviewComment || '',
-          },
-        ])
-      )
-    );
-  };
-
-  const loadWorkspace = async (applicationId: string) => {
-    setLoading(true);
+  const loadWorkspace = async () => {
+    if (!id) return;
     try {
-      const { data } = await reviewApi.getWorkspace(applicationId);
+      const { data } = await reviewApi.getWorkspace(id);
       setWorkspace(data);
-      syncLocalState(data);
+      if (data.assessment) {
+        const scMap: Record<string, number> = {};
+        data.assessment.scores.forEach(s => scMap[s.criterionCode] = s.score);
+        setScores({ ...scMap });
+        setRecommendation(data.assessment.recommendation);
+        setJustification(data.assessment.justification);
+        setAiOverrideNote(data.assessment.aiOverrideNote || '');
+      }
     } catch {
-      toast.error('Не удалось загрузить review workspace');
+      toast.error('Ошибка загрузки Workspace');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDownload = async (doc: ApplicationDocument) => {
-    if (!application) {
-      return;
-    }
+  const handleScoreChange = (code: string, val: number) => {
+    setScores(prev => ({ ...prev,[code]: val }));
+  };
 
+  const handleVerifyDocument = async (docId: string, status: 'APPROVED' | 'REJECTED', comment?: string) => {
+    if (!id) return;
     try {
-      if (/^https?:\/\//i.test(doc.url)) {
-        window.open(doc.url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-
-      const { data } = await documentsApi.downloadDocument(application.id, doc.id);
-      downloadBlob(data, doc.fileName);
+      await documentsApi.verifyDocument(id, docId, { status, reviewComment: comment });
+      toast.success('Документ проверен');
+      loadWorkspace();
     } catch {
-      toast.error('Не удалось скачать документ');
+      toast.error('Ошибка проверки документа');
     }
   };
 
-  const handleDocumentDraftChange = (
-    documentId: string,
-    patch: Partial<DocumentDraft>
-  ) => {
-    setDocumentDrafts((prev) => ({
-      ...prev,
-      [documentId]: {
-        ...(prev[documentId] || { status: 'PENDING', reviewComment: '' }),
-        ...patch,
-      },
-    }));
-  };
-
-  const handleVerifyDocument = async (documentId: string) => {
-    if (!application) {
-      return;
-    }
-
-    const draft = documentDrafts[documentId];
-    if (!draft) {
-      return;
-    }
-
-    if (draft.status === 'REJECTED' && !draft.reviewComment.trim()) {
-      toast.error('Для отклонения документа добавь комментарий');
-      return;
-    }
-
-    setVerifyingDocumentId(documentId);
-    try {
-      await documentsApi.verifyDocument(application.id, documentId, {
-        status: draft.status,
-        reviewComment: draft.reviewComment.trim() || undefined,
-      });
-      toast.success('Статус документа обновлён');
-      await loadWorkspace(application.id);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось обновить документ');
-    } finally {
-      setVerifyingDocumentId(null);
-    }
-  };
-
-  const handleScoreChange = (index: number, patch: Partial<CriterionDraft>) => {
-    setScores((prev) =>
-      prev.map((item, currentIndex) => (currentIndex === index ? { ...item, ...patch } : item))
-    );
-  };
+  if (loading || !workspace) return <PageLoader />;
+  
+  const app = workspace.application;
+  const aiData = workspace.aiAnalysis?.analysisData;
+  const totalScore = Object.values(scores).reduce((a, b) => a + b, 0);
+  
+  // Логика Override
+  const delta = aiData ? Math.abs(totalScore - (aiData.score || 0)) : 0;
+  const aiTier = aiData?.tier || 'MEDIUM';
+  const isTierMismatch = (aiTier === 'STRONG' && recommendation === 'REJECT') || (aiTier === 'WEAK' && recommendation === 'APPROVE');
+  const requiresOverride = delta > 20 || isTierMismatch;
+  const canApprove = workspace.documentSummary.canApprove;
 
   const handleSaveAssessment = async () => {
-    if (!application) {
+    if (requiresOverride && !aiOverrideNote.trim()) {
+      toast.error('Объясните причину расхождения с ИИ (AI Override Note)');
+      return;
+    }
+    if (!justification.trim() || justification.length < 20) {
+      toast.error('Justification обязателен (минимум 20 символов)');
       return;
     }
 
-    if (!justification.trim()) {
-      toast.error('Добавь justification для review');
-      return;
-    }
-
-    setSavingAssessment(true);
+    setSaving(true);
     try {
-      await reviewApi.saveAssessment(application.id, {
+      await reviewApi.saveAssessment(app.id, {
         recommendation,
-        justification: justification.trim(),
-        aiOverrideNote: aiOverrideNote.trim() || undefined,
-        scores: scores.map((item) => ({
-          criterionCode: item.criterionCode,
-          score: item.score,
-          note: item.note.trim() || undefined,
-        })),
+        justification,
+        aiOverrideNote: requiresOverride ? aiOverrideNote : undefined,
+        scores: Object.entries(scores).map(([code, score]) => ({ criterionCode: code, score }))
       });
-      toast.success('Assessment сохранён');
-      await loadWorkspace(application.id);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось сохранить assessment');
+      toast.success('Review успешно сохранен!');
+    } catch {
+      toast.error('Ошибка сохранения');
     } finally {
-      setSavingAssessment(false);
+      setSaving(false);
     }
-  };
-
-  const handleFinalizeDecision = async () => {
-    if (!application || !workspace) {
-      return;
-    }
-
-    if (decisionStatus === 'APPROVED' && !workspace.documentSummary.canApprove) {
-      toast.error('Нельзя одобрить заявку, пока не подтверждены все документы');
-      return;
-    }
-
-    if (decisionStatus === 'WAITING_DOCUMENTS' && !workspace.documentSummary.shouldRequestDocuments) {
-      toast.error('WAITING_DOCUMENTS уместен только когда документы ещё не подтверждены');
-      return;
-    }
-
-    setSavingDecision(true);
-    try {
-      await reviewApi.finalizeDecision(application.id, {
-        status: decisionStatus,
-        comment: decisionComment.trim() || undefined,
-      });
-      toast.success('Финальное решение сохранено');
-      await loadWorkspace(application.id);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось сохранить решение');
-    } finally {
-      setSavingDecision(false);
-    }
-  };
-
-  if (loading || !workspace || !application) {
-    return <PageLoader />;
-  }
-
-  const pd = application.personalData;
-  const ed = application.education;
-
-  const renderDocumentCard = (doc: ApplicationDocument) => {
-    const draft = documentDrafts[doc.id] || {
-      status: doc.verificationStatus || 'PENDING',
-      reviewComment: doc.reviewComment || '',
-    };
-
-    return (
-      <div key={doc.id} className="rounded-xl border border-surface-200 bg-white p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-surface-800">{doc.fileName}</p>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                  DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']
-                }`}
-              >
-                {DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-surface-500">
-              {DOCUMENT_TYPE_LABELS[doc.type]} • Загружен {formatDateTime(doc.uploadedAt)}
-            </p>
-            {doc.reviewComment && (
-              <p className="mt-2 text-xs text-red-600">Текущий комментарий: {doc.reviewComment}</p>
-            )}
-          </div>
-          <button
-            onClick={() => void handleDownload(doc)}
-            className="rounded-lg p-2 text-brand-600 transition-colors hover:bg-brand-50"
-          >
-            <Download className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-[180px_minmax(0,1fr)_auto]">
-          <select
-            value={draft.status}
-            onChange={(e) =>
-              handleDocumentDraftChange(doc.id, {
-                status: e.target.value as DocumentVerificationStatus,
-              })
-            }
-            className="input-field"
-          >
-            <option value="PENDING">На проверке</option>
-            <option value="APPROVED">Подтвердить</option>
-            <option value="REJECTED">Отклонить</option>
-          </select>
-          <textarea
-            value={draft.reviewComment}
-            onChange={(e) =>
-              handleDocumentDraftChange(doc.id, {
-                reviewComment: e.target.value,
-              })
-            }
-            className="input-field min-h-[92px] resize-y"
-            placeholder="Комментарий reviewer. Для отклонения обязателен."
-          />
-          <button
-            onClick={() => void handleVerifyDocument(doc.id)}
-            disabled={verifyingDocumentId === doc.id}
-            className="btn-primary h-fit"
-          >
-            {verifyingDocumentId === doc.id ? <Spinner /> : 'Сохранить'}
-          </button>
-        </div>
-      </div>
-    );
   };
 
   return (
-    <div>
-      <Link to="/review" className="btn-ghost mb-6 inline-flex text-surface-500">
-        <ArrowLeft className="h-4 w-4" />
-        Назад к reviewer dashboard
+    <div className="pb-80">
+      <Link to="/review" className="btn-ghost mb-4 inline-flex text-surface-500">
+        <ArrowLeft className="h-4 w-4" /> Назад к очереди
       </Link>
+      
+      {/* 3 Колонки */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        {/* КОЛОНКА 1: DATA (Анкета) */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="card bg-brand-50/30">
+            <h2 className="font-display text-2xl text-surface-900">Заявка #{app.id.slice(0, 8)}</h2>
+          </div>
 
-      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="font-display text-3xl text-surface-900">
-            {application.applicantName || `Заявка #${application.id.slice(0, 8)}`}
-          </h1>
-          <p className="mt-1 text-sm text-surface-500">
-            {application.userEmail} • ИИН: <span className="font-mono">{application.iin}</span>
-          </p>
-          <p className="mt-1 text-sm text-surface-500">
-            Назначено: {workspace.assignment?.reviewerEmail || '—'} • Отправлена:{' '}
-            {formatDateTime(application.submittedAt)}
-          </p>
+          <div id="data-personal" className="card transition-all duration-500">
+            <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Личные данные</h3>
+            <p className="text-sm"><b>Регион:</b> {app.personalData?.regionOfResidence || 'Не указан'}</p>
+            <p className="text-sm"><b>Соц. статус:</b> {app.personalData?.socialStatus || 'Не указан'}</p>
+          </div>
+
+          <div id="data-education" className="card transition-all duration-500">
+            <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Образование</h3>
+            <p className="text-sm"><b>Школа:</b> {app.education?.schoolName}</p>
+            <p className="text-sm"><b>GPA:</b> {app.education?.gpa}</p>
+            <p className="text-sm"><b>ЕНТ:</b> {app.education?.entScore}/140</p>
+          </div>
+
+          <div id="data-achievements" className="card transition-all duration-500">
+            <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Достижения</h3>
+            {app.achievements?.length ? app.achievements.map((ach, i) => (
+              <div key={i} className="mb-2 pb-2 border-b border-surface-100 last:border-0 text-sm">
+                <b>{ach.title}</b> ({ach.year})<br/>
+                <span className="text-surface-500">{ach.description}</span>
+              </div>
+            )) : <p className="text-sm text-surface-400">Нет достижений</p>}
+          </div>
+
+          <div id="data-narrative" className="card transition-all duration-500">
+            <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Эссе и мотивация</h3>
+            <p className="text-sm whitespace-pre-wrap mb-4 bg-surface-50 p-3 rounded-lg border">{app.essay || 'Пусто'}</p>
+            <p className="text-sm whitespace-pre-wrap bg-surface-50 p-3 rounded-lg border">{app.motivationLetter || 'Пусто'}</p>
+          </div>
         </div>
-        <StatusBadge status={application.status} />
+
+        {/* КОЛОНКА 2: DOCUMENTS (Файлы) */}
+        <div id="data-documents" className="lg:col-span-4 space-y-6">
+          {workspace.documents.map(doc => (
+            <div key={doc.id} className="card border-brand-100">
+              <p className="font-medium text-sm mb-1">{DOCUMENT_TYPE_LABELS[doc.type]}</p>
+              <div className="bg-surface-100 rounded-lg h-64 mb-3 flex items-center justify-center overflow-hidden border">
+                {doc.url.toLowerCase().endsWith('.pdf') ? (
+                  <iframe src={doc.url} className="w-full h-full" />
+                ) : (
+                  <img src={doc.url} alt="document" className="object-cover max-h-full" />
+                )}
+              </div>
+              
+              <div className="flex gap-2">
+                <button onClick={() => handleVerifyDocument(doc.id, 'APPROVED')} className="btn-primary py-2 px-3 text-xs flex-1 bg-emerald-600 hover:bg-emerald-700">Одобрить</button>
+                <button onClick={() => {
+                  const c = prompt('Причина отклонения документа?');
+                  if (c) handleVerifyDocument(doc.id, 'REJECTED', c);
+                }} className="btn-danger py-2 px-3 text-xs flex-1">Отклонить</button>
+              </div>
+              <p className="text-xs text-center mt-2 font-medium">Статус: <span className={DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']}>{DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}</span></p>
+            </div>
+          ))}
+          {workspace.documents.length === 0 && <p className="text-sm text-surface-500">Нет загруженных документов.</p>}
+        </div>
+
+        {/* КОЛОНКА 3: AI ASSISTANT */}
+        <div className="lg:col-span-4">
+          <AiAnalysisCard aiAnalysis={workspace.aiAnalysis} />
+        </div>
+
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(340px,1fr)]">
-        <div className="space-y-6">
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Личные данные</h3>
-            {pd ? (
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-surface-500">ФИО</dt><dd className="font-medium">{pd.firstName} {pd.lastName} {pd.patronymic}</dd></div>
-                <div><dt className="text-surface-500">ИИН</dt><dd className="font-mono font-medium">{application.iin}</dd></div>
-                <div><dt className="text-surface-500">Дата рождения</dt><dd>{pd.birthDate}</dd></div>
-                <div><dt className="text-surface-500">Пол</dt><dd>{pd.gender}</dd></div>
-                <div><dt className="text-surface-500">Телефон</dt><dd>{pd.phone}</dd></div>
-                <div><dt className="text-surface-500">Гражданство</dt><dd>{pd.nationality}</dd></div>
-                <div><dt className="text-surface-500">Город</dt><dd>{pd.city}</dd></div>
-                <div><dt className="text-surface-500">Адрес</dt><dd>{pd.address}</dd></div>
-              </dl>
-            ) : (
-              <p className="text-sm text-surface-400">Личные данные отсутствуют</p>
-            )}
-          </div>
-
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Образование</h3>
-            {ed ? (
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-surface-500">Школа</dt><dd className="font-medium">{ed.schoolName}</dd></div>
-                <div><dt className="text-surface-500">Год выпуска</dt><dd>{ed.graduationYear}</dd></div>
-                <div><dt className="text-surface-500">GPA</dt><dd>{ed.gpa}/5</dd></div>
-                <div><dt className="text-surface-500">ЕНТ</dt><dd className="font-semibold text-brand-600">{ed.entScore}/140</dd></div>
-                <div><dt className="text-surface-500">Сертификат ЕНТ</dt><dd className="font-mono">{ed.entCertificateNum}</dd></div>
-                <div><dt className="text-surface-500">Профиль</dt><dd>{ed.entProfile}</dd></div>
-              </dl>
-            ) : (
-              <p className="text-sm text-surface-400">Данные об образовании отсутствуют</p>
-            )}
-          </div>
-
-          {application.preferences && application.preferences.length > 0 && (
-            <div className="card">
-              <h3 className="mb-4 font-display text-xl text-surface-800">Выбранные программы</h3>
-              <div className="space-y-3">
-                {application.preferences.map((preference) => (
-                  <div key={preference.priority} className="rounded-xl bg-surface-50 p-4 text-sm">
-                    <span className="mr-3 font-bold text-brand-600">#{preference.priority}</span>
-                    Программа: <span className="font-mono">{preference.programId.slice(0, 12)}...</span> • ВУЗ:{' '}
-                    <span className="font-mono">{preference.universityId.slice(0, 12)}...</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Достижения</h3>
-            {application.achievements && application.achievements.length > 0 ? (
-              <div className="space-y-4">
-                {application.achievements.map((achievement, index) => (
-                  <div
-                    key={achievement.id || `${achievement.title}-${index}`}
-                    className="rounded-xl bg-surface-50 p-4"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
-                        {ACHIEVEMENT_CATEGORY_LABELS[achievement.category]}
-                      </span>
-                      <span className="font-medium text-surface-800">{achievement.title}</span>
-                      <span className="text-sm text-surface-400">•</span>
-                      <span className="text-sm text-surface-500">{achievement.year}</span>
-                    </div>
-                    {(achievement.achievementLevel || achievement.result || achievement.subjectArea) && (
-                      <p className="mt-2 text-sm text-surface-500">
-                        {achievement.achievementLevel
-                          ? ACHIEVEMENT_LEVEL_LABELS[achievement.achievementLevel]
-                          : 'Уровень не указан'}
-                        {achievement.result ? ` • ${ACHIEVEMENT_RESULT_LABELS[achievement.result]}` : ''}
-                        {achievement.subjectArea ? ` • ${achievement.subjectArea}` : ''}
-                      </p>
-                    )}
-                    {achievement.description && (
-                      <p className="mt-2 text-sm text-surface-600">{achievement.description}</p>
-                    )}
-
-                    {getAchievementDocuments(achievement.id).length > 0 && (
-                      <div className="mt-4 space-y-3 border-t border-surface-200 pt-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-surface-500">
-                          Подтверждающие документы
-                        </p>
-                        {getAchievementDocuments(achievement.id).map(renderDocumentCard)}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-surface-400">Достижения не заполнены</p>
-            )}
-          </div>
-
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Эссе и мотивационное письмо</h3>
-            <div className="space-y-4">
-              <div className="rounded-xl bg-surface-50 p-4">
-                <p className="mb-2 text-sm font-semibold text-surface-700">Эссе</p>
-                <p className="whitespace-pre-wrap text-sm text-surface-600">
-                  {application.essay?.trim() || 'Эссе пока не добавлено'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-surface-50 p-4">
-                <p className="mb-2 text-sm font-semibold text-surface-700">Мотивационное письмо</p>
-                <p className="whitespace-pre-wrap text-sm text-surface-600">
-                  {application.motivationLetter?.trim() || 'Мотивационное письмо пока не добавлено'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Основные документы</h3>
-            {generalDocuments.length > 0 ? (
-              <div className="space-y-3">{generalDocuments.map(renderDocumentCard)}</div>
-            ) : (
-              <p className="text-sm text-surface-400">Основные документы пока не загружены</p>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Сводка по документам</h3>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-              <div className="rounded-xl bg-surface-50 p-4 text-sm">
-                <p className="text-surface-500">Всего документов</p>
-                <p className="mt-1 text-2xl font-semibold text-surface-900">
-                  {workspace.documentSummary.totalDocuments}
-                </p>
-              </div>
-              <div className="rounded-xl bg-emerald-50 p-4 text-sm">
-                <p className="text-emerald-700">Подтверждены</p>
-                <p className="mt-1 text-2xl font-semibold text-emerald-900">
-                  {workspace.documentSummary.approvedDocuments}
-                </p>
-              </div>
-              <div className="rounded-xl bg-amber-50 p-4 text-sm">
-                <p className="text-amber-700">На проверке</p>
-                <p className="mt-1 text-2xl font-semibold text-amber-900">
-                  {workspace.documentSummary.pendingDocuments}
-                </p>
-              </div>
-              <div className="rounded-xl bg-red-50 p-4 text-sm">
-                <p className="text-red-700">Отклонены</p>
-                <p className="mt-1 text-2xl font-semibold text-red-900">
-                  {workspace.documentSummary.rejectedDocuments}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <AiAnalysisCard aiAnalysis={workspace.aiAnalysis} />
-
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Assessment</h3>
-
-            <div className="mb-4">
-              <label className="mb-2 block text-sm font-medium text-surface-700">Recommendation</label>
-              <select
-                value={recommendation}
-                onChange={(e) => setRecommendation(e.target.value as ReviewRecommendation)}
-                className="input-field"
-              >
-                {(['APPROVE', 'REQUEST_DOCUMENTS', 'REJECT'] as ReviewRecommendation[]).map((value) => (
-                  <option key={value} value={value}>
-                    {REVIEW_RECOMMENDATION_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-              <div className="mt-2">
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    REVIEW_RECOMMENDATION_COLORS[recommendation]
-                  }`}
-                >
-                  {REVIEW_RECOMMENDATION_LABELS[recommendation]}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {scores.map((item, index) => (
-                <div key={item.criterionCode} className="rounded-xl border border-surface-200 p-4">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-surface-800">{item.label}</p>
-                    <input
-                      type="number"
-                      min={0}
-                      max={10}
-                      value={item.score}
-                      onChange={(e) =>
-                        handleScoreChange(index, {
-                          score: Number(e.target.value),
-                        })
-                      }
-                      className="input-field w-24"
-                    />
-                  </div>
-                  <textarea
-                    value={item.note}
-                    onChange={(e) => handleScoreChange(index, { note: e.target.value })}
-                    className="input-field min-h-[92px] resize-y"
-                    placeholder="Комментарий по критерию"
-                  />
+      {/* DECISION FORM (Sticky Bottom) */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-surface-200 bg-white/95 backdrop-blur-md shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] p-4 lg:px-8 max-h-[40vh] overflow-y-auto">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-8 items-start">
+          
+          {/* Sliders */}
+          <div className="flex-1 w-full grid grid-cols-2 md:grid-cols-3 gap-4">
+            {CRITERIA.map(c => (
+              <div key={c.code} className="bg-surface-50 p-2 rounded-lg border">
+                <div className="flex justify-between text-xs mb-1 font-semibold text-surface-700">
+                  <span>{c.label}</span>
+                  <span>{scores[c.code] || 0} / {c.max}</span>
                 </div>
-              ))}
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <textarea
-                value={justification}
-                onChange={(e) => setJustification(e.target.value)}
-                className="input-field min-h-[120px] resize-y"
-                placeholder="Общая justification reviewer"
-              />
-              <textarea
-                value={aiOverrideNote}
-                onChange={(e) => setAiOverrideNote(e.target.value)}
-                className="input-field min-h-[100px] resize-y"
-                placeholder="AI override note, если reviewer не согласен с AI observations"
-              />
-              <button
-                onClick={() => void handleSaveAssessment()}
-                disabled={savingAssessment}
-                className="btn-primary w-full"
-              >
-                {savingAssessment ? <Spinner /> : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Сохранить assessment
-                  </>
-                )}
-              </button>
+                <input type="range" min="0" max={c.max} value={scores[c.code] || 0} onChange={e => handleScoreChange(c.code, Number(e.target.value))} className="w-full accent-brand-600" />
+              </div>
+            ))}
+            <div className="bg-brand-50 p-2 rounded-lg border border-brand-200 flex flex-col justify-center items-center">
+              <span className="text-xs font-semibold text-brand-800 text-center">TOTAL REVIEWER SCORE</span>
+              <span className={`text-3xl font-display ${delta > 20 ? 'text-red-600' : 'text-brand-600'}`}>{totalScore}</span>
             </div>
           </div>
 
-          <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Финальное решение</h3>
-            <select
-              value={decisionStatus}
-              onChange={(e) => setDecisionStatus(e.target.value as ApplicationStatus)}
-              className="input-field mb-3"
-            >
-              <option value="WAITING_DOCUMENTS">{STATUS_LABELS.WAITING_DOCUMENTS}</option>
-              <option value="APPROVED">{STATUS_LABELS.APPROVED}</option>
-              <option value="REJECTED">{STATUS_LABELS.REJECTED}</option>
-            </select>
-            <textarea
-              value={decisionComment}
-              onChange={(e) => setDecisionComment(e.target.value)}
-              className="input-field min-h-[100px] resize-y"
-              placeholder="Комментарий к финальному решению"
-            />
-            <div className="mt-3 rounded-xl bg-surface-50 p-4 text-sm text-surface-600">
-              {workspace.documentSummary.canApprove
-                ? 'Все документы подтверждены: заявку можно approve.'
-                : 'Пока есть pending/rejected документы, approve будет заблокирован.'}
-            </div>
-            <button
-              onClick={() => void handleFinalizeDecision()}
-              disabled={savingDecision}
-              className="btn-primary mt-4 w-full"
-            >
-              {savingDecision ? <Spinner /> : 'Сохранить финальное решение'}
+          {/* Form fields */}
+          <div className="flex-1 w-full space-y-3">
+             <div className="flex flex-wrap gap-4">
+               <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                 <input type="radio" checked={recommendation === 'APPROVE'} disabled={!canApprove} onChange={() => setRecommendation('APPROVE')} className="text-emerald-600 focus:ring-emerald-500 w-4 h-4" />
+                 Одобрить {!canApprove && <span className="text-xs text-red-500">(Доки не проверены)</span>}
+               </label>
+               <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                 <input type="radio" checked={recommendation === 'REQUEST_DOCUMENTS'} onChange={() => setRecommendation('REQUEST_DOCUMENTS')} className="text-amber-600 focus:ring-amber-500 w-4 h-4" />
+                 Запросить документы
+               </label>
+               <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                 <input type="radio" checked={recommendation === 'REJECT'} onChange={() => setRecommendation('REJECT')} className="text-red-600 focus:ring-red-500 w-4 h-4" />
+                 Отклонить
+               </label>
+             </div>
+
+             <textarea value={justification} onChange={e => setJustification(e.target.value)} placeholder="Общее обоснование оценки (минимум 20 символов)..." className="input-field text-sm min-h-[60px]" />
+             
+             {requiresOverride && (
+               <div className="animate-fade-in bg-red-50 border border-red-200 p-3 rounded-lg flex items-start gap-3">
+                 <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+                 <div className="w-full">
+                   <p className="text-xs font-semibold text-red-800 mb-1">AI Override Warning (Разница с ИИ &gt; 20 или другой Tier)</p>
+                   <textarea value={aiOverrideNote} onChange={e => setAiOverrideNote(e.target.value)} placeholder="Объясните расхождение вашей оценки и ИИ..." className="input-field text-sm min-h-[40px] border-red-300 focus:ring-red-200" required />
+                 </div>
+               </div>
+             )}
+          </div>
+
+          <div className="w-full lg:w-48 flex flex-col justify-end h-full">
+            <button onClick={handleSaveAssessment} disabled={saving} className="btn-primary w-full shadow-xl py-4">
+              {saving ? <Spinner /> : <><Save className="h-5 w-5" /> Сохранить</>}
             </button>
           </div>
+          
         </div>
       </div>
     </div>

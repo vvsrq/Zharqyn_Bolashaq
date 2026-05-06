@@ -88,6 +88,8 @@ export interface PersonalData {
   address: string;
   nationality: string;
   iin?: string;
+  socialStatus?: string;      
+  regionOfResidence?: string;
 }
 
 export interface Education {
@@ -289,6 +291,16 @@ export interface ReviewApplicationListItem {
   submittedAt: string | null;
   assignedAt: string;
   recommendation?: ReviewRecommendation | null;
+  region?: string;
+  gpa?: number;
+  entScore?: number;
+  aiScore?: number;
+  aiTier?: 'STRONG' | 'MEDIUM' | 'WEAK';
+  daysSinceSubmission?: number;
+  aiFlagsCount?: number;
+  approvedDocsCount?: number;
+  totalDocsCount?: number;
+  hasRejectedDocs?: boolean;
 }
 
 export interface ReviewDocumentSummary {
@@ -307,6 +319,23 @@ export interface AiAnalysisData {
   missingInformationFlags: string[];
   consistencyWarnings: string[];
   reviewerSupportNotes?: string | null;
+
+  score: number;
+  tier: 'STRONG' | 'MEDIUM' | 'WEAK';
+  perCriterionScores: {
+    ENT_SCORE: number;
+    GPA: number;
+    ACHIEVEMENTS: number;
+    MOTIVATION: number;
+    SOCIAL_STATUS: number;
+  };
+  perCriterionReasoning: {
+    ENT_SCORE: string;
+    GPA: string;
+    ACHIEVEMENTS: string;
+    MOTIVATION: string;
+    SOCIAL_STATUS: string;
+  };
 }
 
 export interface AiAnalysisDetail {

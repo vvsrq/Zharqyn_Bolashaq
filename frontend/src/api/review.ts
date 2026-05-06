@@ -30,4 +30,8 @@ export const reviewApi = {
   finalizeDecision(applicationId: string, data: ReviewDecisionRequestPayload) {
     return api.post<StatusMessageResponse>(`/reviews/applications/${applicationId}/decision`, data);
   },
+
+  takeNext(filters?: any) {
+    return api.post<{ applicationId: string }>('/reviews/queue/take-next', filters);
+  },
 };

@@ -193,3 +193,25 @@ export function downloadBlob(blob: Blob, fileName: string) {
   link.remove();
   window.URL.revokeObjectURL(objectUrl);
 }
+
+export const SOCIAL_STATUS_LABELS: Record<string, string> = {
+  NONE: 'Нет (на общих основаниях)',
+  ORPHAN: 'Сирота / Оставшийся без попечения',
+  LARGE_FAMILY: 'Многодетная семья',
+  DISABILITY: 'Инвалидность (1-2 группа)',
+  LOW_INCOME: 'Низкий доход',
+  RURAL: 'Сельская квота',
+};
+
+export const AI_TIER_COLORS = {
+  STRONG: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
+  WEAK: 'bg-red-100 text-red-800 border-red-200',
+};
+
+export function maskName(fullName: string | null): string {
+  if (!fullName) return 'Скрыто';
+  const parts = fullName.trim().split(' ');
+  if (parts.length < 2) return fullName;
+  return `${parts[0][0]}. ${parts[1]}`;
+}
