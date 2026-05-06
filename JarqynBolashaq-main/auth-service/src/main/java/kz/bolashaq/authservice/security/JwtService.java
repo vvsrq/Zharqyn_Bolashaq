@@ -18,7 +18,7 @@ import java.util.List;
 public class JwtService {
 
 
-    @Value("${jwt.secret")
+    @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration:86400000}") // 1 день в миллисекундах
