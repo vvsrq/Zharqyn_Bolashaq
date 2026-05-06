@@ -14,7 +14,6 @@ from app.models.analysis import AIAnalysisRecord
 from app.services.text_processor import TextProcessor
 from app.services.llm_service import AIService
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 ai_service = AIService()

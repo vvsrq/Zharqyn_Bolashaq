@@ -13,6 +13,10 @@ from app.core.database import get_db, engine
 from app.consumers.rmq_consumer import start_consumer
 from app.models.analysis import Base, AIAnalysisRecord
 from app.schemas.analysis import AIAnalysisResponse
+from app.api.routes import router as career_router
+from app.core.logger import setup_logger
+
+setup_logger()
 
 
 @asynccontextmanager
@@ -41,6 +45,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+app.include_router(career_router)
 
 @app.get("/api/v1/health")
 async def health_check():

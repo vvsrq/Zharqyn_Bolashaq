@@ -7,6 +7,11 @@ import google.generativeai as genai
 
 from app.core.config import settings
 from app.schemas.analysis import AIAnalysisLLMOutput
+from app.schemas.career import CareerTestResult, CareerTextResult, MotivationDraft
+from app.services.career_prompts import (
+    PROMPT_TEST_SUBMIT, PROMPT_TEXT_ANALYZE, 
+    PROMPT_CHAT_SYSTEM, PROMPT_MOTIVATION_GENERATE
+)
 
 logger = logging.getLogger(__name__)
 
@@ -137,3 +142,85 @@ class AIService:
         except Exception as e:
             logger.error(f"Error during LLM analysis: {str(e)}")
             raise   
+
+
+    async def analyze_career_test(self, answers: dict) -> CareerTestResult:
+        """Анализ структурированного теста"""
+        prompt = PROMPT_TEST_SUBMIT.format(answers=json.dumps(answers, ensure_ascii=False))
+        
+        try:
+            model = self._get_model()
+            response = await asyncio.to_thread(
+                model.generate_content,
+                prompt,
+                generation_config={"temperature": 0.3, "response_mime_type": "application/json"}
+            )
+            raw_text = self._response_text(response)
+            return CareerTestResult.model_validate_json(self._extract_json_text(raw_text))
+        except Exception as e:
+            logger.error(f"Career Test AI Error: {str(e)}")
+            raise
+
+    async def analyze_career_text(self, text: str) -> CareerTextResult:
+        """Анализ свободного текста о себе"""
+        prompt = PROMPT_TEXT_ANALYZE.format(text=text)
+        
+        try:
+            model = self._get_model()
+            response = await asyncio.to_thread(
+                model.generate_content,
+                prompt,
+                generation_config={"temperature": 0.3, "response_mime_type": "application/json"}
+            )
+            raw_text = self._response_text(response)
+            return CareerTextResult.model_validate_json(self._extract_json_text(raw_text))
+        except Exception as e:
+            logger.error(f"Career Text AI Error: {str(e)}")
+            raise
+
+    async def generate_motivation(self, language: str, selected_direction: str, career_reasoning: str, personal_story: str, long_term_goal: str) -> MotivationDraft:
+        """Генерация мотивационного письма"""
+        prompt = PROMPT_MOTIVATION_GENERATE.format(
+            language=language,
+            selected_direction=selected_direction,
+            career_reasoning=career_reasoning,
+            personal_story=personal_story,
+            long_term_goal=long_term_goal
+        )
+        
+        try:
+            model = self._get_model()
+            response = await asyncio.to_thread(
+                model.generate_content,
+                prompt,
+                generation_config={"temperature": 0.7} # Тут JSON не нужен, нужен текст
+            )
+            text = self._response_text(response)
+            words = len(text.split())
+            return MotivationDraft(draft_text=text, word_count=words)
+        except Exception as e:
+            logger.error(f"Motivation generation AI Error: {str(e)}")
+            raise
+
+    async def chat_message(self, history: list[dict], new_message: str) -> str:
+        """Чат с коучем. history - список формата [{"role": "user"/"model", "parts": ["text"]}]"""
+        try:
+            model = self._get_model()
+            # Начинаем чат с историей
+            chat = model.start_chat(history=history)
+            
+            # Отправляем системный промпт неявно (в Gemini 1.5 лучше передавать system_instruction при инициализации модели, 
+            # но для простоты добавим контекст, если история пуста)
+            prefix = ""
+            if not history:
+                prefix = f"SYSTEM INSTRUCTION: {PROMPT_CHAT_SYSTEM}\n\nUSER MESSAGE: "
+                
+            response = await asyncio.to_thread(
+                chat.send_message,
+                f"{prefix}{new_message}",
+                generation_config={"temperature": 0.6}
+            )
+            return self._response_text(response)
+        except Exception as e:
+            logger.error(f"Chat AI Error: {str(e)}")
+            raise
