@@ -1,8 +1,6 @@
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from app.bot.handlers import start, status, career, apply, help, fallback
-
-from app.bot.handlers import start
 from app.bot.middlewares.auth import AuthMiddleware
 
 def setup_dispatcher() -> Dispatcher:
