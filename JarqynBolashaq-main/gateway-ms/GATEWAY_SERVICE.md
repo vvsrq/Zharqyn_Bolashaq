@@ -26,12 +26,21 @@ API Gateway — единая точка входа для всех запрос�
 
 ## Маршруты
 
-| Route ID | Путь запроса | Куда проксируется |
-|---|---|---|
-| auth-service-route | `/api/v1/auth/**`, `/api/v1/users/**` | `http://localhost:8081` |
-| catalog-service-route | `/api/v1/catalog/**` | `http://localhost:8083` |
-| auth-service-openapi | `/v3/api-docs/auth-service` | `http://localhost:8081/v3/api-docs` |
-| catalog-service-openapi | `/v3/api-docs/catalog-service` | `http://localhost:8083/v3/api-docs` |
+> **Важно:** порядок имеет значение — более специфичные маршруты стоят выше более общих.
+
+| Route ID | Путь запроса | Куда проксируется | JWT |
+|---|---|---|---|
+| `career-ai` | `/api/v1/career/ai/**` | `http://ai-analysis-service:8000` (Python) | ✅ |
+| `admin-ai` | `/api/v1/admin/ai/**` | `http://ai-analysis-service:8000` (Python) | ✅ |
+| `career-session` | `/api/v1/career/session/**` | `http://application-service:8084` | ✅ |
+| `auth-service-route` | `/api/v1/auth/**`, `/api/v1/users/**` | `http://auth-service:8081` | ❌ (публичный) |
+| `catalog-service-route` | `/api/v1/catalog/**` | `http://catalog-service:8083` | ❌ (публичный) |
+| `document-service-route` | `/api/v1/applications/*/documents` | `http://document-service:8085` | ✅ |
+| `status-service-route` | `/api/v1/applications/*/status`, `/api/v1/public/**` | `http://status-service:8086` | ✅ / ❌ |
+| `application-service-route` | `/api/v1/applications/**` | `http://application-service:8084` | ✅ |
+| `admin-service-route` | `/api/v1/admin/**` | `http://admin-service:8087` | ✅ |
+| `review-service-route` | `/api/v1/reviews/**` | `http://review-service:8088` | ✅ |
+| `monitoring-service-route` | `/api/v1/monitoring/**` | `http://monitoring-service:8089` | ✅ |
 
 ---
 
@@ -71,11 +80,14 @@ Gateway (AuthenticationFilter)
 ```
 /api/v1/auth/**       — регистрация, вход, Google, refresh
 /api/v1/catalog/**    — каталог программ (публичный)
+/api/v1/public/**     — публичный статус заявки по ИИН
 /v3/api-docs/**       — OpenAPI документация
 /swagger-ui/**        — Swagger UI ресурсы
 /swagger-ui.html      — Swagger UI страница
 /webjars/**           — статические ресурсы
 ```
+
+Все остальные маршруты (в том числе `/career/ai/**`, `/career/session/**`, `/applications/**`) требуют валидный JWT.
 
 ---
 
@@ -94,6 +106,36 @@ Gateway (AuthenticationFilter)
 
 ---
 
+## Примеры запросов через gateway
+
+### Через gateway с JWT (порт 8080)
+
+```bash
+# Получить токен
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"Password123"}' \
+  | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
+
+# Создать сессию профориентации (D.2 → application-service)
+curl -s -X POST http://localhost:8080/api/v1/career/session \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"source":"TEST","directions":["IT"],"selected":"IT","motivationDraft":"Хочу в IT."}'
+
+# Вызов Python AI через gateway (D.1 → ai-analysis-service)
+curl -s -X POST http://localhost:8080/api/v1/career/ai/test/submit \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"answers": [...]}'
+
+# Без токена → 401
+curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/v1/career/session
+# → 401
+```
+
+---
+
 ## Swagger агрегация
 
 Единый Swagger для всего проекта:
@@ -102,6 +144,12 @@ Gateway (AuthenticationFilter)
 Переключение между сервисами — через выпадающее меню в Swagger UI:
 - **Auth Service** → `/v3/api-docs/auth-service`
 - **Catalog Service** → `/v3/api-docs/catalog-service`
+- **Application Service** → `/v3/api-docs/application-service`
+- **Document Service** → `/v3/api-docs/document-service`
+- **Status Service** → `/v3/api-docs/status-service`
+- **Admin Service** → `/v3/api-docs/admin-service`
+- **Review Service** → `/v3/api-docs/review-service`
+- **Monitoring Service** → `/v3/api-docs/monitoring-service`
 
 ---
 

@@ -8,10 +8,12 @@
 ## Стек
 
 - **Spring Boot 3.4.3**, Java 21, Gradle
-- **Spring Kafka** — консьюмер событий
-- **Spring Mail** — отправка email через Gmail SMTP
+- **Spring Kafka** — два consumer'а (OTP и события заявок)
+- **Spring Mail** — отправка HTML-писем через Gmail SMTP
+- **Spring Data Redis** — дедупликация критичных событий (TTL 24ч)
+- **Spring JDBC** — lookup email по `applicationId` когда его нет в payload
+- **PostgreSQL** — только для чтения (SELECT user_email FROM applications)
 - **Lombok**
-- Без БД, без Redis, без Security, без REST контроллеров
 
 ---
 
@@ -25,42 +27,17 @@
 
 ---
 
-## Как это работает
+## Kafka топики
 
-```
-auth-service
-    │
-    │  KafkaTemplate.send("notification-otp-topic", event)
-    ▼
-Kafka (localhost:9092)
-    │
-    │  topic: notification-otp-topic
-    ▼
-notification-service (KafkaConsumer)
-    │
-    │  consumeOtpEvent(NotificationEvent)
-    ▼
-EmailService.sendOtpEmail(...)
-    │
-    └─► Gmail SMTP → Письмо на email пользователя
-```
-
----
-
-## Kafka
-
+### 1. `notification-otp-topic` — OTP-коды
 | Параметр | Значение |
 |---|---|
-| Topic | `notification-otp-topic` |
 | Group ID | `notification-group` |
-| Concurrency | 3 параллельных консьюмера |
+| Concurrency | 3 |
 | Auto-offset-reset | `earliest` |
-| Десериализатор | `JsonDeserializer` |
+| Retry при ошибке SMTP | Да (throws RuntimeException → Kafka retry) |
 
----
-
-## Структура Kafka-события (NotificationEvent)
-
+**Формат сообщения:**
 ```json
 {
   "email": "user@example.com",
@@ -69,73 +46,201 @@ EmailService.sendOtpEmail(...)
 }
 ```
 
-| Поле | Тип | Описание |
+### 2. `application.events` — события заявок
+| Параметр | Значение |
+|---|---|
+| Group ID | `notification-application-events` |
+| Auto-offset-reset | `latest` |
+| Retry при ошибке SMTP | Нет (warn + skip) |
+| Битые сообщения | `ErrorHandlingDeserializer` — пропускает |
+
+**Формат сообщения:**
+```json
+{
+  "eventId": "uuid",
+  "applicationId": "uuid",
+  "eventType": "STATUS_CHANGED",
+  "actorId": "uuid",
+  "actorRole": "ADMIN",
+  "fromStatus": "SUBMITTED",
+  "toStatus": "UNDER_REVIEW",
+  "comment": "Начали рассмотрение",
+  "payload": {
+    "userEmail": "user@example.com"
+  },
+  "occurredAt": "2026-05-07T10:00:00Z"
+}
+```
+
+---
+
+## Обрабатываемые типы событий
+
+| Тип события | Письмо | Дедупликация |
 |---|---|---|
-| `email` | String | Получатель письма |
-| `otpCode` | String | 6-значный OTP-код |
-| `type` | Enum | `REGISTRATION` или `PASSWORD_RESET` |
+| `SUBMITTED` | "Заявка получена" | ❌ |
+| `FINAL_DECISION` | "Решение по заявке" (APPROVED / REJECTED) | ✅ по `eventId` (24ч) |
+| `DOCUMENT_REJECTED` | "Документ требует исправления" | ❌ |
+| `COMMENT_ADDED` (toStatus=WAITING_DOCUMENTS) | "Нужны документы" | ❌ |
+| `STATUS_CHANGED` | "Статус заявки изменён" | ✅ только если toStatus=APPROVED/REJECTED |
+| `RECOMMENDATION_GIVEN` | — (тихий no-op, только debug-лог) | ❌ |
+| `AI_ANALYSIS_COMPLETED` | "AI-анализ завершён" с tier | ❌ |
+| `CAREER_LINKED` | — (игнорируется) | ❌ |
 
 ---
 
-## Типы уведомлений
+## Email lookup (A.2)
 
-### REGISTRATION
-- **Тема:** `Активация аккаунта | Программа Болашак`
-- **Содержание:** Код для подтверждения регистрации
+Если в `payload.userEmail` нет email — сервис делает SQL-запрос:
 
-### PASSWORD_RESET
-- **Тема:** `Смена пароля | Программа Болашак`
-- **Содержание:** Код для подтверждения смены пароля
-
----
-
-## Email шаблон (HTML)
-
-Письмо отправляется в HTML-формате:
-```
-┌─────────────────────────────────────┐
-│   Добро пожаловать в систему Болашак│
-│                                     │
-│   Ваш код для активации аккаунта:   │
-│                                     │
-│         4  8  2  9  1  0            │  ← синий цвет, крупный шрифт
-│                                     │
-│  Код действителен 5 минут.          │
-│  Никому его не сообщайте.           │
-└─────────────────────────────────────┘
+```sql
+SELECT user_email FROM applications WHERE id = ?
 ```
 
+Это нужно для событий от `review-service` / `admin-service`, которые не всегда кладут email в payload.
+При ошибке запроса (или если запись не найдена) — письмо пропускается с debug-логом.
+
 ---
 
-## Конфигурация (application.yml)
+## Дедупликация (A.3)
+
+Для защиты от дублей при Kafka rebalance используется Redis SET NX:
+
+```
+KEY:   notif:dedup:{eventId}
+VALUE: "1"
+TTL:   24 часа
+```
+
+При недоступном Redis — дедупликация пропускается (лучше отправить дважды, чем потерять).
+
+---
+
+## Типы уведомлений и шаблоны
+
+### OTP — REGISTRATION
+**Тема:** `Активация аккаунта | Программа Болашак`
+```
+Добро пожаловать в систему Болашак!
+Ваш код для активации аккаунта:
+
+        4  8  2  9  1  0       ← синий цвет
+
+Код действителен 5 минут. Никому его не сообщайте.
+```
+
+### OTP — PASSWORD_RESET
+**Тема:** `Смена пароля | Программа Болашак`
+
+### SUBMITTED
+**Тема:** `Заявка получена | Программа Болашак`
+```
+Заявка получена
+Ваша заявка на грант успешно отправлена и принята в обработку.
+Мы напишем, как только статус изменится.
+```
+
+### FINAL_DECISION (APPROVED)
+**Тема:** `Решение по заявке | Программа Болашак`
+```
+Поздравляем — заявка одобрена!
+Ваша заявка одобрена. Дальнейшие шаги по оформлению гранта
+мы пришлём отдельным письмом.
+```
+
+### FINAL_DECISION (REJECTED)
+**Тема:** `Решение по заявке | Программа Болашак`
+```
+Решение по вашей заявке
+По итогам рассмотрения вашей заявки принято решение: REJECTED.
+Комментарий: <текст комментария>
+```
+
+### STATUS_CHANGED
+**Тема:** `Статус заявки изменён | Программа Болашак`
+```
+Статус заявки изменён  (или "Заявка одобрена!" / "Заявка отклонена")
+Статус вашей заявки изменён с SUBMITTED на UNDER_REVIEW.
+Комментарий: <текст>
+```
+
+### AI_ANALYSIS_COMPLETED
+**Тема:** `AI-анализ завершён | Программа Болашак`
+```
+AI-анализ завершён
+Автоматический AI-анализ вашей заявки завершён.
+Итоговая оценка системы: HIGH
+Ревьюер ознакомится с результатами при рассмотрении заявки.
+```
+
+### DOCUMENT_REJECTED
+**Тема:** `Документ требует исправления | Программа Болашак`
+
+---
+
+## Тестирование через Kafka CLI
+
+Отправить тестовое событие `STATUS_CHANGED`:
+```bash
+echo '{"eventId":"770e8400-e29b-41d4-a716-446655440001","applicationId":"550e8400-e29b-41d4-a716-446655440001","eventType":"STATUS_CHANGED","fromStatus":"SUBMITTED","toStatus":"APPROVED","comment":"Одобрено","payload":{"userEmail":"your@email.com"},"occurredAt":"2026-05-07T10:00:00Z"}' \
+  | docker exec -i jarqyn-bolashaq-kafka-1 kafka-console-producer \
+      --bootstrap-server localhost:29092 \
+      --topic application.events
+```
+
+Отправить то же `eventId` повторно — дубль должен быть пропущен:
+```bash
+# Второй раз с тем же eventId → в логах: "Дубликат события STATUS_CHANGED [...] — пропускаю"
+echo '{"eventId":"770e8400-e29b-41d4-a716-446655440001",...}' | docker exec -i ...
+```
+
+Отправить `AI_ANALYSIS_COMPLETED`:
+```bash
+echo '{"eventId":"880e8400-e29b-41d4-a716-446655440001","applicationId":"550e8400-e29b-41d4-a716-446655440001","eventType":"AI_ANALYSIS_COMPLETED","payload":{"userEmail":"your@email.com","aiTier":"HIGH"},"occurredAt":"2026-05-07T10:00:00Z"}' \
+  | docker exec -i jarqyn-bolashaq-kafka-1 kafka-console-producer \
+      --bootstrap-server localhost:29092 \
+      --topic application.events
+```
+
+Смотреть логи в реальном времени:
+```bash
+docker logs jarqyn-bolashaq-notification-service-1 -f 2>&1 | grep -E "(Письмо|Дубликат|WARN|ERROR)"
+```
+
+---
+
+## Конфигурация (application.yml — ключевые части)
 
 ```yaml
-server:
-  port: 8082
-
 spring:
   kafka:
     bootstrap-servers: localhost:9092
-    consumer:
-      group-id: notification-group
-      auto-offset-reset: earliest
-
   mail:
     host: smtp.gmail.com
     port: 587
-    username: parkerethan954@gmail.com
-    properties:
-      mail.smtp.auth: true
-      mail.smtp.starttls.enable: true
+    username: "${SPRING_MAIL_USERNAME}"
+    password: "${SPRING_MAIL_PASSWORD}"
+  datasource:
+    url: jdbc:postgresql://...supabase.com:6543/postgres  # только для email lookup
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
 ```
 
 ---
 
 ## Обработка ошибок
 
-- Если отправка письма не удалась — выбрасывается `RuntimeException`
-- Kafka автоматически делает **retry** (повторную попытку)
-- Email в логах **маскируется**: `us***er@gmail.com` — для защиты персональных данных
+| Ситуация | Поведение |
+|---|---|
+| SMTP недоступен (OTP) | `RuntimeException` → Kafka retry |
+| SMTP недоступен (статус) | `WARN` лог + skip (не блокирует Kafka) |
+| Битое/пустое сообщение в топике | `ErrorHandlingDeserializer` → skip |
+| Redis недоступен | Дедупликация пропускается, письмо отправляется |
+| applicationId не найден в БД | `DEBUG` лог + skip |
+
+Email в логах **маскируется**: `ka***et@gmail.com`
 
 ---
 
@@ -144,30 +249,27 @@ spring:
 ```
 kz.bolashaq.notificationservice
 ├── NotificationServiceApplication
+├── config/
+│   └── ApplicationEventKafkaConfig  — consumer factory с ErrorHandlingDeserializer
 ├── dto/
-│   ├── NotificationEvent    — структура Kafka-сообщения
-│   └── NotificationType     — enum: REGISTRATION, PASSWORD_RESET
-├── kafka/KafkaConsumer      — слушает notification-otp-topic
-└── service/EmailService     — формирует и отправляет HTML-письма
+│   ├── ApplicationEvent             — Kafka-сообщение заявок
+│   ├── ApplicationEventType         — enum (вкл. CAREER_LINKED)
+│   ├── NotificationEvent            — OTP-сообщение
+│   └── NotificationType             — REGISTRATION | PASSWORD_RESET
+├── kafka/
+│   ├── ApplicationEventConsumer     — слушает application.events
+│   └── KafkaConsumer                — слушает notification-otp-topic
+└── service/
+    ├── ApplicationLookupService     — SELECT user_email FROM applications WHERE id = ?
+    ├── EmailService                 — все HTML-шаблоны писем
+    └── IdempotencyService           — Redis SET NX дедупликация
 ```
 
 ---
 
 ## Зависимости при запуске
 
-Для работы сервиса необходимо чтобы был запущен:
-- **Kafka** (docker-compose) — порт 9092
-
-auth-service должен быть запущен для того чтобы события генерировались, но notification-service от него **не зависит напрямую**.
-
----
-
-## Запуск через Docker Compose
-
-Kafka и Redis поднимаются через `docker-compose.yml` в корне проекта:
-
-```bash
-docker-compose up -d
-```
-
-После этого запускай notification-service.
+- **Kafka** — топики `notification-otp-topic`, `application.events`
+- **Redis** — для дедупликации (опционально, graceful degradation)
+- **PostgreSQL** — для email lookup по applicationId (опционально, graceful degradation)
+- **Gmail SMTP** — для отправки писем
