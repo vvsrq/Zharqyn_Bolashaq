@@ -128,6 +128,13 @@ services:
       driver: "json-file"
       options: { max-size: "20m", max-file: "3" }
 
+  telegram-bot:
+    build: !reset null
+    image: ghcr.io/vvsrq/jarqyn-telegram-bot:${IMAGE_TAG:-latest}
+    logging:
+      driver: "json-file"
+      options: { max-size: "20m", max-file: "3" }
+
   # ─── Caddy: TLS terminator + reverse proxy ───────────────────────
   caddy:
     image: caddy:2-alpine
