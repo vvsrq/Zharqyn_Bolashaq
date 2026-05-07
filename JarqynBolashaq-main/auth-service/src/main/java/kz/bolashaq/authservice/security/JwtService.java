@@ -17,9 +17,8 @@ import java.util.List;
 @Service
 public class JwtService {
 
-    //TODO Секретный ключ (добавлю в application.yml: jwt.secret: "очень_длинная_строка_минимум_256_бит")
 
-    @Value("${jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
+    @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration:86400000}") // 1 день в миллисекундах

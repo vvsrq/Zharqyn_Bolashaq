@@ -10,5 +10,6 @@
     <include file="db/changelog/changes/v3_add_narrative_fields.sql"/>
     <include file="db/changelog/changes/v4_create_status_history.sql"/>
     <include file="db/changelog/changes/v5_add_applicant_demographics.sql"/>
+    <include file="db/changelog/changes/v6_create_career_sessions.sql"/>
 
 </databaseChangeLog>

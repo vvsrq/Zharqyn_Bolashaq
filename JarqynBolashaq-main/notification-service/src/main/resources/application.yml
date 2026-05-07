@@ -23,8 +23,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port : 587
-    username: "parkerethan954@gmail.com"
-    password: "ujll hqty gyik fglp"
+    username: "${SPRING_MAIL_USERNAME}"
+    password: "${SPRING_MAIL_PASSWORD}"
 
     properties:
       mail:
@@ -32,6 +32,20 @@ spring:
           auth: true
           starttls:
             enable: true
+
+  datasource:
+    url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0
+    username: "postgres.bjbokockadugtqvvutyj"
+    password: "GaDf3wZR4m3b2qSP"
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 2
+      minimum-idle: 1
+
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
 logging:
   pattern:
     console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%c{1}]){cyan} : %msg%n"

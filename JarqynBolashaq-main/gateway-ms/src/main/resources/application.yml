@@ -7,6 +7,25 @@ spring:
   cloud:
     gateway:
       routes:
+        - id: career-ai
+          uri: http://localhost:8000
+          predicates:
+            - Path=/api/v1/career/ai/**
+          filters:
+            - StripPrefix=0
+
+        - id: admin-ai
+          uri: http://localhost:8000
+          predicates:
+            - Path=/api/v1/admin/ai/**
+          filters:
+            - StripPrefix=0
+
+        - id: career-session
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/v1/career/session/**
+
         - id: auth-service-route
           uri: http://localhost:8081
           predicates:
@@ -31,7 +50,6 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/catalog-service, /v3/api-docs
 
-        # Документы — более специфичный маршрут ВЫШЕ application-service
         - id: document-service-route
           uri: http://localhost:8085
           predicates:

@@ -9,9 +9,9 @@ spring:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
   datasource:
-    url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0
-    username: "postgres.bjbokockadugtqvvutyj"
-    password: "GaDf3wZR4m3b2qSP"
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 3
@@ -28,9 +28,9 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
     enabled: true
-    url: jdbc:postgresql://aws-1-eu-west-2.pooler.supabase.com:5432/postgres?sslmode=require
-    user: "postgres.bjbokockadugtqvvutyj"
-    password: "GaDf3wZR4m3b2qSP"
+    url: ${SPRING_LIQUIBASE_URL}
+    user: ${SPRING_LIQUIBASE_USER}
+    password: ${SPRING_LIQUIBASE_PASSWORD}
 
   data:
     redis:
@@ -38,10 +38,10 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6379}
 
 jwt:
-  secret: "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970"
+  secret: ${JWT_SECRET}
 
 app:
-  internal-secret: "secret000"
+  internal-secret: ${APP_INTERNAL_SECRET}
   ai-analysis:
     base-url: ${APP_AI_ANALYSIS_BASE_URL:http://localhost:8000}
   events:

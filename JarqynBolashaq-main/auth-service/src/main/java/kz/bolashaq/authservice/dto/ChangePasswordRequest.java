@@ -8,6 +8,6 @@ public record ChangePasswordRequest(
         String otpCode,
 
         @NotBlank(message = "Новый пароль обязателен")
-        @Size(min = 8, message = "Пароль должен содержать минимум 8 символов")
+        @Size(min = 8, message = "Пароль должен содержать минимум 8 символовв")
         String newPassword
 ) {}
