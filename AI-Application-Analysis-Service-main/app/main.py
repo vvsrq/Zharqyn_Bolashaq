@@ -8,6 +8,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
+from app.core.security import require_internal_secret
+from app.schemas.plagiarism import PlagiarismResult
+from app.services.plagiarism_service import check_motivation
+
 from app.core.config import settings
 from app.core.database import get_db, engine
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -93,3 +97,37 @@ async def get_analysis(application_id: UUID, db: AsyncSession = Depends(get_db))
         generated_at=record.generated_at,
         status=record.status
     )
+
+
+@app.post(
+    "/api/v1/analysis/{application_id}/plagiarism-check",
+    response_model=PlagiarismResult,
+    dependencies=[Depends(require_internal_secret)],
+)
+async def plagiarism_check(
+    application_id: UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Повторный прогон проверки на уникальность для конкретной заявки.
+    Читает motivation_letter из таблицы applications (общая Postgres БД),
+    пересчитывает embedding и возвращает top-3 совпадений выше threshold.
+    Защищён shared-secret — вызывает только Java backend.
+    """
+    row = (
+        await db.execute(
+            text(
+                "SELECT motivation_letter FROM applications WHERE id = :app_id"
+            ),
+            {"app_id": application_id},
+        )
+    ).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="application not found")
+
+    motivation_letter = row[0] or ""
+    result = await check_motivation(db, application_id, motivation_letter)
+    if result is None:
+        # Текст слишком короткий для осмысленного сравнения.
+        return PlagiarismResult(matches=[], threshold=0.85, embedding_stored=False)
+    return result

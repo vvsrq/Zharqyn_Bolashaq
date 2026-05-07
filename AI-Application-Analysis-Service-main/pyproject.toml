@@ -21,3 +21,8 @@ dependencies = [
     "sqlalchemy==2.0.29",
     "uvicorn==0.29.0",
 ]
+
+[dependency-groups]
+dev = [
+    "bcrypt>=5.0.0",
+]
