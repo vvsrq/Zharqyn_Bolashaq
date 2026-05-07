@@ -2,6 +2,25 @@ spring:
   cloud:
     gateway:
       routes:
+        - id: career-ai
+          uri: http://ai-analysis-service:8000
+          predicates:
+            - Path=/api/v1/career/ai/**
+          filters:
+            - StripPrefix=0
+
+        - id: admin-ai
+          uri: http://ai-analysis-service:8000
+          predicates:
+            - Path=/api/v1/admin/ai/**
+          filters:
+            - StripPrefix=0
+
+        - id: career-session
+          uri: http://application-service:8084
+          predicates:
+            - Path=/api/v1/career/session/**
+
         - id: auth-service-route
           uri: http://auth-service:8081
           predicates:

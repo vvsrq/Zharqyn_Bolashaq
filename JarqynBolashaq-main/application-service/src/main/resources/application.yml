@@ -47,6 +47,8 @@ app:
     queue: ${APP_AI_ANALYSIS_QUEUE:analysis.requests}
   events:
     topic: ${APP_EVENTS_TOPIC:application.events}
+  catalog:
+    base-url: ${APP_CATALOG_BASE_URL:http://localhost:8083}
 
 logging:
   pattern:

@@ -205,11 +205,18 @@ services:
     ports:
       - "8082:8082"
     environment:
+      <<: *db-env
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_MAIL_USERNAME: "${SPRING_MAIL_USERNAME:?Set SPRING_MAIL_USERNAME in .env}"
       SPRING_MAIL_PASSWORD: "${SPRING_MAIL_PASSWORD:?Set SPRING_MAIL_PASSWORD in .env}"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
     depends_on:
       kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8082'"]
@@ -249,6 +256,7 @@ services:
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env, *rabbitmq-env]
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      APP_CATALOG_BASE_URL: http://catalog-service:8083
     depends_on:
       postgres:
         condition: service_healthy
