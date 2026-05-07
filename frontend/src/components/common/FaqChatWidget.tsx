@@ -1,4 +1,4 @@
-import { MessageSquareQuestion, X, Send, Bot } from 'lucide-react';
+import { MessageSquareQuoteIcon as MessageSquareQuestion, X, Send, Bot } from 'lucide-react';
 import { useChat } from '@/hooks/useChat';
 import { careerApi } from '@/api/career';
 import { cn } from '@/utils/helpers';

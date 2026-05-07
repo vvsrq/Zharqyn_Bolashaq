@@ -1,7 +1,7 @@
 // src/pages/admin/AnalyticsPage.tsx
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin';
-import { Spinner, PageLoader } from '@/components/ui';
+import { PageLoader } from '@/components/ui';
 import type { AdminAnalyticsResponse } from '@/types';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { RefreshCw, TrendingUp, Users, BrainCircuit } from 'lucide-react';

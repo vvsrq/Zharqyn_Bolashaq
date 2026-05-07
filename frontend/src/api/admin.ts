@@ -2,6 +2,8 @@ import { api } from './client';
 import type {
   AdminApplicationListItem,
   AdminApplicationsParams,
+  AdminAnalyticsResponse,
+  AiAssistResponse,
   Application,
   ApplicationStatus,
   StatusMessageResponse,

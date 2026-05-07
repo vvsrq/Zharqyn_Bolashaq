@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { CareerResult, DirectionDetail } from '@/types/career';
-import { Sparkles, BookOpen, ChevronRight, MessageCircle } from 'lucide-react';
+import { Sparkles, BookOpen, ChevronRight } from 'lucide-react';
 import { Modal, Spinner } from '@/components/ui';
 import { careerApi } from '@/api/career';
 import { CareerChatWidget } from '@/components/career/CareerChatWidget';

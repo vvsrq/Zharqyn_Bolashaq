@@ -306,7 +306,7 @@ export interface AdminAnalyticsResponse {
   appsByStatus: { status: ApplicationStatus; count: number }[];
   appsByRegion: { region: string; count: number }[];
   topRejectionReasons: { reason: string; count: number }[];
-}admin
+}
 
 // ==================== Review ====================
 

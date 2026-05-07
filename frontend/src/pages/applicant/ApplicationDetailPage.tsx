@@ -5,7 +5,7 @@ import { documentsApi } from '@/api/documents';
 import { statusApi } from '@/api/status';
 import { StatusBadge, PageLoader } from '@/components/ui';
 import type { Application, ApplicationDocument, ApplicationStatusResponse, ApplicationHistoryItem } from '@/types';
-import { ArrowLeft, FileText, Download, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, FileText, Download } from 'lucide-react';
 import {
   ACHIEVEMENT_CATEGORY_LABELS,
   ACHIEVEMENT_LEVEL_LABELS,
@@ -100,7 +100,7 @@ export function ApplicationDetailPage() {
         <div className="mb-6 card">
           <h3 className="mb-4 font-display text-xl text-surface-800">История заявки</h3>
           <div className="relative pl-4 border-l-2 border-surface-200 space-y-6">
-            {history.map((item, idx) => (
+            {history.map((item) => (
               <div key={item.id} className="relative">
                 <div className="absolute -left-[21px] mt-1 h-3 w-3 rounded-full bg-brand-500 ring-4 ring-white" />
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1">
