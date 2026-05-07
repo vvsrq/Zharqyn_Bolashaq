@@ -14,11 +14,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public record AdminApplicationDetailResponse(
         UUID id,
         UUID userId,
         String userEmail,
+        String applicantName,
         String iin,
         ApplicationStatus status,
         String currentStep,
@@ -91,8 +94,17 @@ public record AdminApplicationDetailResponse(
         List<AchievementDetail> achievements = app.getAchievements() == null ? List.of() :
                 app.getAchievements().stream().map(AchievementDetail::from).toList();
 
+        String applicantName = null;
+        PersonalData pd = app.getPersonalData();
+        if (pd != null) {
+            String joined = Stream.of(pd.getLastName(), pd.getFirstName(), pd.getPatronymic())
+                    .filter(s -> s != null && !s.isBlank())
+                    .collect(Collectors.joining(" "));
+            applicantName = joined.isBlank() ? null : joined;
+        }
+
         return new AdminApplicationDetailResponse(
-                app.getId(), app.getUserId(), app.getUserEmail(), app.getIin(),
+                app.getId(), app.getUserId(), app.getUserEmail(), applicantName, app.getIin(),
                 app.getStatus(), app.getCurrentStep(), app.getSubmittedAt(),
                 app.getComment(), app.getEssay(), app.getMotivationLetter(),
                 app.getCreatedAt(), app.getUpdatedAt(),

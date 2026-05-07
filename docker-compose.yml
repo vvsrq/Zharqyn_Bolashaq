@@ -28,8 +28,6 @@ x-rabbitmq-env: &rabbitmq-env
 x-secured-service-env: &secured-service-env
   JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
   APP_INTERNAL_SECRET: "${APP_INTERNAL_SECRET:?Set APP_INTERNAL_SECRET in .env}"
-  JWT_SECRET_FOR_MICROSERVICES: "${JWT_SECRET_FOR_MICROSERVICES:?Set JWT_SECRET_FOR_MICROSERVICES in .env}"
-  APP_INTERNAL_SECRET_FOR_MICROSERVICES: "${APP_INTERNAL_SECRET_FOR_MICROSERVICES:?Set APP_INTERNAL_SECRET_FOR_MICROSERVICES in .env}"
 
 services:
   postgres:
@@ -207,11 +205,18 @@ services:
     ports:
       - "8082:8082"
     environment:
+      <<: *db-env
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_MAIL_USERNAME: "${SPRING_MAIL_USERNAME:?Set SPRING_MAIL_USERNAME in .env}"
       SPRING_MAIL_PASSWORD: "${SPRING_MAIL_PASSWORD:?Set SPRING_MAIL_PASSWORD in .env}"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
     depends_on:
       kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8082'"]
@@ -251,6 +256,7 @@ services:
     environment:
       <<: [*db-env, *liquibase-env, *secured-service-env, *rabbitmq-env]
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      APP_CATALOG_BASE_URL: http://catalog-service:8083
     depends_on:
       postgres:
         condition: service_healthy
@@ -334,10 +340,13 @@ services:
       <<: [*db-env, *secured-service-env]
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8087'"]
@@ -359,6 +368,7 @@ services:
       APP_AI_ANALYSIS_BASE_URL: http://ai-analysis-service:8000
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       postgres:
         condition: service_healthy
@@ -367,6 +377,8 @@ services:
       auth-service:
         condition: service_healthy
       application-service:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8088'"]
@@ -421,6 +433,23 @@ services:
       timeout: 10s
       retries: 10
       start_period: 30s
+
+  telegram-bot:
+    build:
+      context: ./telegram-bot-service
+    container_name: telegram-bot
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      - redis
+      - kafka
+      - gateway-ms
+      - ai-analysis-service
+    restart: unless-stopped
+    networks:
+      - bolashaq-network
 
   gateway-ms:
     <<: *service-defaults

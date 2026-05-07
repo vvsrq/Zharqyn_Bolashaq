@@ -1,3 +1,4 @@
+// src/pages/career/CareerLandingPage.tsx
 import { Link } from 'react-router-dom';
 import { Target, FileText, BrainCircuit } from 'lucide-react';
 
@@ -16,30 +17,30 @@ export function CareerLandingPage() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Link
-          to="/career/text-analyze"
-          className="group rounded-3xl border border-surface-200 bg-white p-8 transition-all hover:-translate-y-1 hover:border-brand-300 hover:shadow-xl hover:shadow-brand-500/10"
+          to="/career/test"
+          className="group rounded-3xl border border-brand-200 bg-brand-50/30 p-8 transition-all hover:-translate-y-1 hover:border-brand-400 hover:shadow-xl hover:shadow-brand-500/10"
         >
-          <div className="mb-6 inline-flex rounded-2xl bg-brand-50 p-4 text-brand-600 transition-transform group-hover:scale-110">
-            <FileText className="h-8 w-8" />
+          <div className="mb-6 inline-flex rounded-2xl bg-brand-100 p-4 text-brand-700 transition-transform group-hover:scale-110">
+            <Target className="h-8 w-8" />
           </div>
-          <h2 className="font-display text-2xl text-surface-900">Рассказать о себе</h2>
-          <p className="mt-3 text-surface-500">
-            Напишите в свободной форме о своих увлечениях, любимых предметах и хобби. ИИ проанализирует текст за 1 минуту.
+          <h2 className="font-display text-2xl text-surface-900">Пройти структурированный тест</h2>
+          <p className="mt-3 text-surface-600">
+            Ответьте на серию вопросов о ваших интересах, сильных сторонах и любимых предметах. Самый точный результат.
           </p>
         </Link>
 
-        <div className="group relative rounded-3xl border border-surface-200 bg-surface-50 p-8 opacity-75">
-          <div className="absolute right-6 top-6 rounded-full bg-surface-200 px-3 py-1 text-xs font-bold text-surface-600">
-            В разработке
+        <Link
+          to="/career/text-analyze"
+          className="group rounded-3xl border border-surface-200 bg-white p-8 transition-all hover:-translate-y-1 hover:border-surface-300 hover:shadow-xl hover:shadow-surface-500/5"
+        >
+          <div className="mb-6 inline-flex rounded-2xl bg-surface-100 p-4 text-surface-600 transition-transform group-hover:scale-110">
+            <FileText className="h-8 w-8" />
           </div>
-          <div className="mb-6 inline-flex rounded-2xl bg-surface-200 p-4 text-surface-500">
-            <Target className="h-8 w-8" />
-          </div>
-          <h2 className="font-display text-2xl text-surface-900">Пройти тест</h2>
+          <h2 className="font-display text-2xl text-surface-900">Описать своими словами</h2>
           <p className="mt-3 text-surface-500">
-            Ответьте на серию вопросов о ваших предпочтениях. Детальный анализ займет около 5 минут.
+            Напишите в свободной форме о своих увлечениях и хобби. ИИ проанализирует текст за 1 минуту.
           </p>
-        </div>
+        </Link>
       </div>
     </div>
   );

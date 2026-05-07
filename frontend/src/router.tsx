@@ -29,6 +29,7 @@ import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
 import { AdminApplicationDetailPage } from '@/pages/admin/AdminApplicationDetailPage';
 import { AdminMonitoringDashboardPage } from '@/pages/admin/AdminMonitoringDashboardPage';
 import { AdminMonitoringRecipientPage } from '@/pages/admin/AdminMonitoringRecipientPage';
+import { AnalyticsPage } from '@/pages/admin/AnalyticsPage';
 
 // Reviewer pages
 import { ReviewerAssignmentsPage } from '@/pages/reviewer/ReviewerAssignmentsPage';
@@ -38,6 +39,9 @@ import { ReviewerWorkspacePage } from '@/pages/reviewer/ReviewerWorkspacePage';
 import { CareerLandingPage } from '@/pages/career/CareerLandingPage';
 import { CareerTextAnalyzePage } from '@/pages/career/CareerTextAnalyzePage';
 import { CareerResultsPage } from '@/pages/career/CareerResultsPage';
+import { CareerTestPage } from '@/pages/career/CareerTestPage';
+import { CareerHandoffPage } from '@/pages/career/CareerHandoffPage';
+
 
 const router = createBrowserRouter([
   {
@@ -76,6 +80,8 @@ const router = createBrowserRouter([
           { path: '/career', element: <CareerLandingPage /> },
           { path: '/career/text-analyze', element: <CareerTextAnalyzePage /> },
           { path: '/career/results/:id', element: <CareerResultsPage /> },
+          { path: '/career/test', element: <CareerTestPage /> },
+          { path: '/career/handoff', element: <CareerHandoffPage /> },
         ],
       },
     ],
@@ -99,6 +105,7 @@ const router = createBrowserRouter([
           { path: '/admin/applications/:id', element: <AdminApplicationDetailPage /> },
           { path: '/admin/monitoring', element: <AdminMonitoringDashboardPage /> },
           { path: '/admin/monitoring/:applicationId', element: <AdminMonitoringRecipientPage /> },
+          { path: '/admin/analytics', element: <AnalyticsPage /> },
         ],
       },
     ],

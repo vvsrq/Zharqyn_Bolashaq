@@ -179,6 +179,13 @@ export interface ApplicationListItem {
   updatedAt: string;
 }
 
+export interface ApplicationHistoryItem {
+  id: string;
+  status: ApplicationStatus;
+  comment?: string | null;
+  changedAt: string;
+}
+
 // ==================== Catalog ====================
 
 export interface University {
@@ -276,6 +283,47 @@ export interface AdminApplicationsParams {
 export interface AssignRoleRequest {
   email: string;
   roleName: string;
+}
+
+// ==================== Manager AI & Analytics ====================
+// Бэкенд (admin-service /admin/ai/assist) отдаёт snake_case в applications[]
+// и поле sql_used. До унификации DTO держим формат как есть.
+export interface ApplicationRef {
+  application_id: string;
+  applicant_name: string;
+  region?: string;
+  status: ApplicationStatus;
+  program_name?: string;
+  ai_score?: number;
+  reviewer_total_score?: number;
+  recommendation?: string;
+}
+
+export interface AiAssistResponse {
+  answer: string;
+  applications: ApplicationRef[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  sql_used?: string;
+}
+
+// Соответствует AnalyticsResponse из admin-service.
+// conversionRate — доля 0..1 (умножить на 100 для процентов в UI).
+export interface AdminAnalyticsRegion {
+  region: string;
+  total: number;
+  approved: number;
+  avgAIScore: number;
+  avgReviewerScore: number;
+}
+
+export interface AdminAnalyticsResponse {
+  totalApplications: number;
+  byStatus: Partial<Record<ApplicationStatus, number>>;
+  conversionRate: number;
+  avgAIScore: number;
+  avgReviewerScore: number;
+  byRegion: AdminAnalyticsRegion[];
+  topRejectionReasons: { reason: string; count: number }[];
 }
 
 // ==================== Review ====================

@@ -2,6 +2,8 @@ import { api } from './client';
 import type {
   AdminApplicationListItem,
   AdminApplicationsParams,
+  AdminAnalyticsResponse,
+  AiAssistResponse,
   Application,
   ApplicationStatus,
   StatusMessageResponse,
@@ -37,5 +39,13 @@ export const adminApi = {
 
   assignUserRole(data: AssignRoleRequest) {
     return api.post<StatusMessageResponse>('/admin/users/role', data);
+  },
+
+  aiAssist(query: string) {
+    return api.post<AiAssistResponse>('/admin/ai/assist', { query });
+  },
+
+  getAnalytics() {
+    return api.get<AdminAnalyticsResponse>('/admin/analytics');
   },
 };

@@ -13,6 +13,7 @@ from app.core.database import AsyncSessionLocal
 from app.models.analysis import AIAnalysisRecord
 from app.services.text_processor import TextProcessor
 from app.services.llm_service import AIService
+from app.services.plagiarism_service import check_motivation, format_warning
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,22 @@ async def process_message(message: IncomingMessage):
 
             # 3. Отправка в Gemini (Глава 5.3.3)
             ai_result = await ai_service.analyze_application(clean_essay, clean_motivation)
+
+            # 3b. Plagiarism check для мотивашки (ТЗ Этап 3 / Задача C).
+            # Падения embedding-сервиса не должны блокировать сохранение анализа.
+            async with AsyncSessionLocal() as plagiarism_db:
+                try:
+                    plagiarism = await check_motivation(
+                        plagiarism_db, application_id, clean_motivation
+                    )
+                    if plagiarism and plagiarism.matches:
+                        warnings = list(ai_result.consistency_warnings or [])
+                        warnings.extend(format_warning(m) for m in plagiarism.matches)
+                        ai_result.consistency_warnings = warnings
+                except Exception as e:
+                    logger.warning(
+                        f"plagiarism check failed for {application_id}, continuing: {e}"
+                    )
 
             # 4. Сохранение в PostgreSQL (Глава 5.3.4 и 6.6)
             async with AsyncSessionLocal() as db:

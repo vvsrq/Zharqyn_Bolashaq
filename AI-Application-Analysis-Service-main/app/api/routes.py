@@ -1,10 +1,12 @@
 # app/api/routes.py
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from typing import List, Dict, Any
 
+from app.core.rate_limit import limiter
 from app.services.llm_service import AIService
 from app.schemas.career import CareerTestResult, CareerTextResult, MotivationDraft
+from app.schemas.faq import FaqChatRequest, FaqChatResponse
 
 router = APIRouter(prefix="/api/v1/career/ai", tags=["Career AI"])
 ai_service = AIService()
@@ -59,3 +61,8 @@ async def generate_motivation(payload: MotivationRequest):
 async def send_chat_message(payload: ChatRequest):
     reply = await ai_service.chat_message(payload.history, payload.new_message)
     return {"reply": reply}
+
+@router.post("/faq/chat", response_model=FaqChatResponse)
+@limiter.limit("30/minute")
+async def faq_chat(request: Request, payload: FaqChatRequest):
+    return await ai_service.faq_chat(payload.history, payload.new_message)

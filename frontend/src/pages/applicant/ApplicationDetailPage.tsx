@@ -4,7 +4,7 @@ import { applicationsApi } from '@/api/applications';
 import { documentsApi } from '@/api/documents';
 import { statusApi } from '@/api/status';
 import { StatusBadge, PageLoader } from '@/components/ui';
-import type { Application, ApplicationDocument, ApplicationStatusResponse } from '@/types';
+import type { Application, ApplicationDocument, ApplicationStatusResponse, ApplicationHistoryItem } from '@/types';
 import { ArrowLeft, FileText, Download } from 'lucide-react';
 import {
   ACHIEVEMENT_CATEGORY_LABELS,
@@ -15,6 +15,8 @@ import {
   DOCUMENT_VERIFICATION_LABELS,
   downloadBlob,
   formatDateTime,
+  STATUS_LABELS,
+  STATUS_COLORS
 } from '@/utils/helpers';
 import toast from 'react-hot-toast';
 
@@ -23,6 +25,7 @@ export function ApplicationDetailPage() {
   const [application, setApplication] = useState<Application | null>(null);
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [statusInfo, setStatusInfo] = useState<ApplicationStatusResponse | null>(null);
+    const [history, setHistory] = useState<ApplicationHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,11 +34,13 @@ export function ApplicationDetailPage() {
       applicationsApi.getApplicationById(id),
       documentsApi.getDocuments(id),
       statusApi.getApplicationStatus(id),
+      applicationsApi.getApplicationHistory(id)
     ])
-      .then(([appRes, docsRes, statusRes]) => {
+      .then(([appRes, docsRes, statusRes, histRes]) => {
         setApplication(appRes.data);
         setDocuments(docsRes.data);
         setStatusInfo(statusRes.data);
+        setHistory(histRes.data ||[]);
       })
       .catch(() => toast.error('Не удалось загрузить заявку'))
       .finally(() => setLoading(false));
@@ -87,6 +92,33 @@ export function ApplicationDetailPage() {
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
           <h3 className="mb-2 text-sm font-semibold text-amber-800">Комментарий администратора</h3>
           <p className="text-sm text-amber-700">{statusInfo.comment}</p>
+        </div>
+      )}
+
+      {/* Timeline истории статусов */}
+      {history.length > 0 && (
+        <div className="mb-6 card">
+          <h3 className="mb-4 font-display text-xl text-surface-800">История заявки</h3>
+          <div className="relative pl-4 border-l-2 border-surface-200 space-y-6">
+            {history.map((item) => (
+              <div key={item.id} className="relative">
+                <div className="absolute -left-[21px] mt-1 h-3 w-3 rounded-full bg-brand-500 ring-4 ring-white" />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1">
+                  <span className={`badge ${STATUS_COLORS[item.status]}`}>
+                    {STATUS_LABELS[item.status]}
+                  </span>
+                  <span className="text-xs text-surface-400 font-mono">
+                    {formatDateTime(item.changedAt)}
+                  </span>
+                </div>
+                {item.comment && (
+                  <p className="text-sm text-surface-600 bg-surface-50 p-2 rounded-lg mt-2 inline-block">
+                    {item.comment}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

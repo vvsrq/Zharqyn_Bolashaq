@@ -10,12 +10,19 @@ dependencies = [
     "asyncpg==0.29.0",
     "fastapi==0.110.0",
     "google-generativeai==0.5.2",
+    "greenlet>=3.3.2",
     "langchain==0.1.16",
     "langchain-core>=0.1.53",
     "langchain-google-genai==1.0.3",
     "pydantic==2.6.4",
     "pydantic-settings==2.2.1",
     "python-dotenv==1.0.1",
+    "slowapi==0.1.9",
     "sqlalchemy==2.0.29",
     "uvicorn==0.29.0",
+]
+
+[dependency-groups]
+dev = [
+    "bcrypt>=5.0.0",
 ]
