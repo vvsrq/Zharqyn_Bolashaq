@@ -44,4 +44,12 @@ export const applicationsApi = {
   submitApplication(id: string) {
     return api.post<Application>(`/applications/${id}/submit`);
   },
+  
+  createFromCareer(sessionId: string) {
+    return api.post<Application>('/applications/from-career', { sessionId });
+  },
+
+  getApplicationHistory(id: string) {
+    return api.get<any[]>(`/applications/${id}/history`); // Типизируем позже в Задаче F
+  },
 };

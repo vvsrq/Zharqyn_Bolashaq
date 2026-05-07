@@ -18,3 +18,22 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+
+export interface CareerTestAnswers {
+  interests: string[];
+  strengths: string[];
+  favoriteSubjects: string[];
+  personality: string;
+}
+
+export interface CareerSessionCreate {
+  source: 'TEST' | 'TEXT';
+  directions: DirectionDetail[];
+  selected: string;
+  motivationDraft?: string | null;
+}
+
+export interface CareerSessionResponse {
+  sessionId: string;
+  expiresAt: string;
+}

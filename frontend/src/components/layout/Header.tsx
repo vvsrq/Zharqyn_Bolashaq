@@ -1,10 +1,12 @@
+// src/components/layout/Header.tsx
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/helpers';
-import { GraduationCap, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
+import { GraduationCap, Menu, X, LogOut, User, LayoutDashboard, Search } from 'lucide-react';
 import { getHomeRoute, hasRole } from '@/utils/auth';
+import { ManagerAiAssistant } from '../admin/ManagerAiAssistant';
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -15,26 +17,28 @@ export function Header() {
   const isLanding = location.pathname === '/';
   const isAdmin = hasRole(user, 'ADMIN');
   const isReviewer = hasRole(user, 'REVIEWER') || isAdmin;
+  const isManager = isAdmin || isReviewer; // <-- Добавили флаг менеджера
   const homeRoute = getHomeRoute(user);
 
   useEffect(() => {
     if (isAuthenticated && !user) {
       void fetchUser();
     }
-  }, [fetchUser, isAuthenticated, user]);
+  },[fetchUser, isAuthenticated, user]);
 
   const navLinks = isAuthenticated
     ? [
-        ...(isAdmin ? [
+        ...(isAdmin ?[
           { to: '/admin', label: 'Админ заявки', match: '/admin' },
           { to: '/admin/monitoring', label: 'Мониторинг', match: '/admin/monitoring' },
+          { to: '/admin/analytics', label: 'Аналитика', match: '/admin/analytics' }, // <-- Добавили Аналитику
         ] : []),
-        ...(isReviewer ? [{ to: '/review', label: 'Review', match: '/review' }] : []),
+        ...(isReviewer ?[{ to: '/review', label: 'Review', match: '/review' }] :[]),
         { to: '/dashboard', label: 'Кабинет', match: '/dashboard' },
         { to: '/career', label: 'Профориентация (AI)' },
         { to: '/catalog', label: 'Каталог программ' },
       ]
-    : [
+    :[
         { to: '/catalog', label: 'Каталог программ' },
         { to: '/check-status', label: 'Проверить статус' },
       ];
@@ -112,6 +116,18 @@ export function Header() {
         <div className="hidden items-center gap-3 md:flex">
           {isAuthenticated ? (
             <>
+              {/* Кнопка Cmd+K для ManagerAiAssistant */}
+              {isManager && (
+                <button
+                  onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
+                  className="hidden lg:flex items-center gap-2 rounded-xl border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-500 hover:bg-surface-100 transition-colors mr-2"
+                >
+                  <Search className="h-3.5 w-3.5" />
+                  Поиск
+                  <kbd className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded shadow-sm border border-surface-200">⌘K</kbd>
+                </button>
+              )}
+
               {isAdmin && (
                 <Link to={isAdmin ? '/admin' : '/review'} className="btn-ghost text-xs">
                   <LayoutDashboard className="h-4 w-4" />
@@ -214,6 +230,9 @@ export function Header() {
           </nav>
         </div>
       )}
+
+      {/* Рендер самого модального окна AI Ассистента */}
+      {isManager && <ManagerAiAssistant />}
     </header>
   );
 }
