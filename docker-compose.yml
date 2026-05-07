@@ -340,10 +340,13 @@ services:
       <<: [*db-env, *secured-service-env]
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8087'"]
@@ -365,6 +368,7 @@ services:
       APP_AI_ANALYSIS_BASE_URL: http://ai-analysis-service:8000
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       postgres:
         condition: service_healthy
@@ -373,6 +377,8 @@ services:
       auth-service:
         condition: service_healthy
       application-service:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8088'"]
@@ -429,11 +435,13 @@ services:
       start_period: 30s
 
   telegram-bot:
-    build: 
+    build:
       context: ./telegram-bot-service
     container_name: telegram-bot
-    env_file: 
-      - .env  
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       - redis
       - kafka
