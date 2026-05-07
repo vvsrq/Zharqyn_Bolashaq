@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin';
 import { PageLoader } from '@/components/ui';
-import type { AdminAnalyticsResponse } from '@/types';
+import type { AdminAnalyticsResponse, ApplicationStatus } from '@/types';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { RefreshCw, TrendingUp, Users, BrainCircuit } from 'lucide-react';
 import { STATUS_LABELS } from '@/utils/helpers';
@@ -32,14 +32,15 @@ export function AnalyticsPage() {
   if (!data) return <div className="text-center py-20 text-surface-500">Нет данных</div>;
 
   // Форматируем данные для графиков
-  const pieData = data.appsByStatus.map(s => ({
-    name: STATUS_LABELS[s.status] || s.status,
-    value: s.count
-  }));
+  const pieData = (Object.entries(data.byStatus) as [ApplicationStatus, number][])
+    .map(([status, count]) => ({
+      name: STATUS_LABELS[status] || status,
+      value: count,
+    }));
 
-  const barData = data.appsByRegion.map(r => ({
+  const barData = data.byRegion.map(r => ({
     name: r.region,
-    Заявки: r.count
+    Заявки: r.total
   }));
 
   return (
@@ -60,21 +61,21 @@ export function AnalyticsPage() {
           <div className="p-3 bg-brand-100 text-brand-600 rounded-xl"><Users className="h-6 w-6" /></div>
           <div>
             <p className="text-sm font-medium text-surface-500">Всего заявок</p>
-            <p className="text-2xl font-bold text-surface-900">{data.totalApps}</p>
+            <p className="text-2xl font-bold text-surface-900">{data.totalApplications}</p>
           </div>
         </div>
         <div className="card border-emerald-100 bg-emerald-50/50 flex items-center gap-4">
           <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><TrendingUp className="h-6 w-6" /></div>
           <div>
             <p className="text-sm font-medium text-surface-500">Конверсия (Одобрения)</p>
-            <p className="text-2xl font-bold text-surface-900">{data.conversionRate.toFixed(1)}%</p>
+            <p className="text-2xl font-bold text-surface-900">{(data.conversionRate * 100).toFixed(1)}%</p>
           </div>
         </div>
         <div className="card border-violet-100 bg-violet-50/50 flex items-center gap-4">
           <div className="p-3 bg-violet-100 text-violet-600 rounded-xl"><BrainCircuit className="h-6 w-6" /></div>
           <div>
             <p className="text-sm font-medium text-surface-500">Средний AI Score</p>
-            <p className="text-2xl font-bold text-surface-900">{data.avgAiScore.toFixed(1)} <span className="text-sm font-normal text-surface-400">/ 100</span></p>
+            <p className="text-2xl font-bold text-surface-900">{data.avgAIScore.toFixed(1)} <span className="text-sm font-normal text-surface-400">/ 100</span></p>
           </div>
         </div>
       </div>

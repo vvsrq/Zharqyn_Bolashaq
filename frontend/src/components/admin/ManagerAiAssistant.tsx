@@ -134,22 +134,22 @@ export function ManagerAiAssistant() {
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-surface-500 mb-3">Найденные заявки ({result.applications.length})</h4>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {result.applications.map((app) => (
-                      <div 
-                        key={app.id} 
+                      <div
+                        key={app.application_id}
                         onClick={() => {
                           setIsOpen(false);
-                          navigate(`/review/applications/${app.id}`);
+                          navigate(`/review/applications/${app.application_id}`);
                         }}
                         className="group flex flex-col justify-between p-3 rounded-xl border border-surface-200 bg-surface-50 hover:bg-brand-50 hover:border-brand-200 cursor-pointer transition-colors"
                       >
                         <div className="flex justify-between items-start mb-2">
-                          <span className="font-medium text-surface-900 text-sm group-hover:text-brand-700 truncate">{app.applicantName}</span>
+                          <span className="font-medium text-surface-900 text-sm group-hover:text-brand-700 truncate">{app.applicant_name}</span>
                           <StatusBadge status={app.status} />
                         </div>
                         <div className="flex justify-between items-end">
-                          <span className="text-xs font-mono text-surface-500">#{app.id.slice(0,8)}</span>
-                          {app.aiScore !== undefined && (
-                            <span className="text-xs font-bold text-brand-600 bg-white px-2 py-0.5 rounded-md border shadow-sm">AI Score: {app.aiScore}</span>
+                          <span className="text-xs font-mono text-surface-500">#{app.application_id.slice(0,8)}</span>
+                          {app.ai_score !== undefined && (
+                            <span className="text-xs font-bold text-brand-600 bg-white px-2 py-0.5 rounded-md border shadow-sm">AI Score: {app.ai_score}</span>
                           )}
                         </div>
                       </div>
