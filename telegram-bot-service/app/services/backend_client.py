@@ -53,6 +53,31 @@ async def get_user_applications(user_id: str) -> list | None:
             return None
 
 
+async def get_application_owner(application_id: str) -> dict | None:
+    """
+    Возвращает {userId, userEmail} для заявки.
+    Используется Kafka consumer'ом — ApplicationEvent несёт только applicationId,
+    а для пуша в Telegram нужен userId, привязанный к chat_id в Redis.
+    """
+    url = f"{settings.BACKEND_BASE_URL}/api/v1/internal/applications/{application_id}/owner"
+    headers = {"X-Internal-Secret": settings.APP_INTERNAL_SECRET}
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(url, headers=headers, timeout=5.0)
+            if response.status_code == 200:
+                return response.json()
+            elif response.status_code == 404:
+                logger.warning(f"Application {application_id} not found when looking up owner")
+                return None
+            else:
+                logger.error(f"owner lookup failed: {response.status_code} for app={application_id}")
+                return None
+        except httpx.RequestError as e:
+            logger.error(f"Network error during owner lookup: {e}")
+            return None
+
+
 async def create_draft_application(user_id: str, data: dict) -> str | None:
     """
     Создает черновик заявки через Backend.
