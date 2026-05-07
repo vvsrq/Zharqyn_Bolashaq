@@ -9,15 +9,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Отдельный consumer-factory для application.events — чтобы не пересекаться
- * с существующим notification-otp-topic (у того свой default через application.yml).
- */
+
 @Configuration
 public class ApplicationEventKafkaConfig {
 
@@ -31,10 +29,15 @@ public class ApplicationEventKafkaConfig {
         props.put(ConsumerConfig.GROUP_ID_CONFIG, "notification-application-events");
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
 
-        JsonDeserializer<ApplicationEvent> valueDeserializer =
+        JsonDeserializer<ApplicationEvent> jsonDeserializer =
                 new JsonDeserializer<>(ApplicationEvent.class, false);
-        valueDeserializer.addTrustedPackages("*");
-        valueDeserializer.setUseTypeHeaders(false);
+        jsonDeserializer.addTrustedPackages("*");
+        jsonDeserializer.setUseTypeHeaders(false);
+
+        // Оборачиваем в ErrorHandlingDeserializer — пустые/битые сообщения пропускаются
+        // gracefully, не блокируя весь consumer
+        ErrorHandlingDeserializer<ApplicationEvent> valueDeserializer =
+                new ErrorHandlingDeserializer<>(jsonDeserializer);
 
         return new DefaultKafkaConsumerFactory<>(
                 props,

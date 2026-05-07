@@ -7,10 +7,7 @@ import lombok.Getter;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * Read-only проекция таблицы applications.
- * Схема принадлежит application-service. Этот сервис только читает.
- */
+
 @Entity
 @Table(name = "applications")
 @Getter

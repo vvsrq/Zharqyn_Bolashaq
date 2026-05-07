@@ -98,6 +98,35 @@ public class EmailService {
                 renderSimple("Нужны документы", body), "WAITING_DOCUMENTS", false);
     }
 
+    public void sendStatusChanged(String to, String fromStatus, String toStatus, String comment) {
+        String header = switch (safe(toStatus)) {
+            case "APPROVED" -> "Заявка одобрена!";
+            case "REJECTED" -> "Заявка отклонена";
+            case "UNDER_REVIEW" -> "Заявка на рассмотрении";
+            case "WAITING_DOCUMENTS" -> "Требуются документы";
+            default -> "Статус заявки изменён";
+        };
+        String body = "Статус вашей заявки изменён"
+                + (fromStatus != null && !fromStatus.isBlank()
+                   ? " с <b>" + escape(fromStatus) + "</b>" : "")
+                + " на <b>" + escape(safe(toStatus)) + "</b>."
+                + (comment != null && !comment.isBlank()
+                   ? "<br/><br/><i>Комментарий: " + escape(comment) + "</i>" : "");
+
+        sendHtml(to, "Статус заявки изменён | Программа Болашак",
+                renderSimple(header, body), "STATUS_CHANGED", false);
+    }
+
+    public void sendAiAnalysisReady(String to, String tier) {
+        String tierLabel = tier != null && !tier.isBlank() ? tier : "—";
+        String body = "Автоматический AI-анализ вашей заявки завершён."
+                + "<br/><br/>Итоговая оценка системы: <b>" + escape(tierLabel) + "</b>."
+                + "<br/>Ревьюер ознакомится с результатами при рассмотрении вашей заявки.";
+
+        sendHtml(to, "AI-анализ завершён | Программа Болашак",
+                renderSimple("AI-анализ завершён", body), "AI_ANALYSIS_COMPLETED", false);
+    }
+
     // ─── helpers ─────────────────────────────────────────────────────────────
 
     private String renderSimple(String header, String bodyHtml) {
@@ -121,9 +150,6 @@ public class EmailService {
             mailSender.send(message);
             log.info("Письмо [{}] отправлено на {}", tag, maskEmail(to));
         } catch (MessagingException | MailException e) {
-            // Раньше OTP кидал RuntimeException → Kafka делала бесконечный retry.
-            // Для статус-уведомлений это плохо: одно битое письмо тормозит весь поток.
-            // Логируем и едем дальше; для критичных писем (OTP) сохраняем старое поведение.
             if (retryOnSmtpFail) {
                 log.error("Ошибка SMTP [{}] на {}: {}", tag, maskEmail(to), e.getMessage());
                 throw new RuntimeException("Не удалось отправить email. Kafka сделает retry.", e);

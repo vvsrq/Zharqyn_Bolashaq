@@ -6,11 +6,22 @@ import logging
 import google.generativeai as genai
 
 from app.core.config import settings
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.schemas.admin import ApplicationRef, ManagerAssistResponse
 from app.schemas.analysis import AIAnalysisLLMOutput
 from app.schemas.career import CareerTestResult, CareerTextResult, MotivationDraft
+from app.schemas.faq import FaqChatResponse
 from app.services.career_prompts import (
-    PROMPT_TEST_SUBMIT, PROMPT_TEXT_ANALYZE, 
+    PROMPT_TEST_SUBMIT, PROMPT_TEXT_ANALYZE,
     PROMPT_CHAT_SYSTEM, PROMPT_MOTIVATION_GENERATE
+)
+from app.services.faq_prompts import build_faq_prompt
+from app.services.manager_assist import (
+    TEMPLATES, TemplateValidationError, execute_template,
+)
+from app.services.manager_prompts import (
+    build_nl2sql_prompt, build_refusal_answer, build_summary_prompt,
 )
 
 logger = logging.getLogger(__name__)
@@ -200,6 +211,150 @@ class AIService:
             return MotivationDraft(draft_text=text, word_count=words)
         except Exception as e:
             logger.error(f"Motivation generation AI Error: {str(e)}")
+            raise
+
+    async def manager_assist(
+        self, query: str, db: AsyncSession
+    ) -> ManagerAssistResponse:
+        """
+        AI-помощник менеджера. Двухпроходная схема:
+        1) NL2SQL: Gemini выбирает один из whitelist-шаблонов и параметры.
+        2) Выполняем параметризованный SQL.
+        3) Summarisation: Gemini формулирует ответ на основе строк.
+        Если шаблон не выбран — возвращаем дружелюбный отказ с примерами.
+        """
+        # --- Шаг 1: NL2SQL ---
+        try:
+            model = self._get_model()
+            response = await asyncio.to_thread(
+                model.generate_content,
+                build_nl2sql_prompt(query),
+                generation_config={
+                    # gemini-2.5-flash при низком лимите тратит токены
+                    # на скрытое рассуждение и обрезает JSON, поэтому 1024
+                    "temperature": 0.0,
+                    "candidate_count": 1,
+                    "max_output_tokens": 1024,
+                    "response_mime_type": "application/json",
+                },
+            )
+            raw = self._extract_json_text(self._response_text(response) or "")
+            decision = json.loads(raw) if raw else {}
+        except Exception as e:
+            logger.error(f"Manager Assist NL2SQL error: {e}")
+            return ManagerAssistResponse(
+                answer="Не удалось обработать запрос. Попробуйте сформулировать иначе или обратитесь к администратору.",
+                applications=[],
+                sql_used=None,
+                confidence="LOW",
+            )
+
+        template_name = decision.get("template")
+        if not template_name or template_name not in TEMPLATES:
+            reason = decision.get("reason") or "Я не смог сопоставить запрос ни с одним из доступных шаблонов."
+            return ManagerAssistResponse(
+                answer=build_refusal_answer(reason),
+                applications=[],
+                sql_used=None,
+                confidence="LOW",
+            )
+
+        raw_params = decision.get("params") or {}
+
+        # --- Шаг 2: выполняем SQL ---
+        try:
+            rows, audit = await execute_template(db, template_name, raw_params)
+        except TemplateValidationError as e:
+            logger.warning(f"Manager Assist param validation failed: {e}")
+            return ManagerAssistResponse(
+                answer=build_refusal_answer(
+                    f"Не удалось извлечь корректные параметры из запроса ({e}). Попробуйте уточнить."
+                ),
+                applications=[],
+                sql_used=f"template={template_name} params=INVALID({raw_params})",
+                confidence="LOW",
+            )
+        except Exception as e:
+            logger.error(f"Manager Assist SQL execution error: {e}")
+            return ManagerAssistResponse(
+                answer="Произошла ошибка при выполнении запроса к базе. Сообщите администратору.",
+                applications=[],
+                sql_used=f"template={template_name} params={raw_params}",
+                confidence="LOW",
+            )
+
+        # --- Шаг 3: summarisation ---
+        rows_dicts = [r.model_dump(mode="json") for r in rows]
+        try:
+            summary_response = await asyncio.to_thread(
+                model.generate_content,
+                build_summary_prompt(query, template_name, raw_params, rows_dicts),
+                generation_config={
+                    "temperature": 0.3,
+                    "candidate_count": 1,
+                    "max_output_tokens": 600,
+                },
+            )
+            answer = self._response_text(summary_response).strip()
+            if not answer:
+                answer = self._fallback_summary(rows)
+        except Exception as e:
+            logger.warning(f"Manager Assist summarisation failed, using fallback: {e}")
+            answer = self._fallback_summary(rows)
+
+        confidence = "HIGH" if rows else "MEDIUM"
+        return ManagerAssistResponse(
+            answer=answer,
+            applications=rows,
+            sql_used=audit,
+            confidence=confidence,
+        )
+
+    @staticmethod
+    def _fallback_summary(rows: list[ApplicationRef]) -> str:
+        if not rows:
+            return "По вашему запросу заявок не найдено."
+        head = rows[:5]
+        bullets = []
+        for r in head:
+            bits = [r.applicant_name or "—"]
+            if r.region:
+                bits.append(f"регион: {r.region}")
+            score = r.reviewer_total_score if r.reviewer_total_score is not None else r.ai_score
+            if score is not None:
+                bits.append(f"скор: {score}")
+            if r.recommendation:
+                bits.append(f"рек: {r.recommendation}")
+            bullets.append(" — ".join(bits))
+        more = f"\n…ещё {len(rows) - len(head)} результатов." if len(rows) > len(head) else ""
+        return f"Найдено заявок: {len(rows)}.\n" + "\n".join(f"• {b}" for b in bullets) + more
+
+    async def faq_chat(self, history: list[dict], new_message: str) -> FaqChatResponse:
+        """
+        FAQ-чат для кандидата на основе локальной KB.
+        Stuffed-context: полная KB кладётся в system prompt.
+        Ответ — JSON с reply, sources, in_scope.
+        """
+        prompt = build_faq_prompt(history, new_message)
+        try:
+            model = self._get_model()
+            response = await asyncio.to_thread(
+                model.generate_content,
+                prompt,
+                generation_config={
+                    "temperature": 0.2,
+                    "candidate_count": 1,
+                    "max_output_tokens": 1024,
+                    "response_mime_type": "application/json",
+                },
+            )
+            raw_text = self._response_text(response)
+            if not raw_text:
+                raise RuntimeError("Gemini returned an empty response for FAQ chat")
+            payload = json.loads(self._extract_json_text(raw_text))
+            return FaqChatResponse.model_validate(payload)
+        except Exception as e:
+            logger.error(f"FAQ Chat AI Error: {str(e)}")
             raise
 
     async def chat_message(self, history: list[dict], new_message: str) -> str:
