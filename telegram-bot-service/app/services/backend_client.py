@@ -58,8 +58,11 @@ async def get_application_owner(application_id: str) -> dict | None:
     Возвращает {userId, userEmail} для заявки.
     Используется Kafka consumer'ом — ApplicationEvent несёт только applicationId,
     а для пуша в Telegram нужен userId, привязанный к chat_id в Redis.
+
+    Ходим напрямую в application-service, минуя gateway — internal endpoint
+    не должен быть exposed на публичной поверхности.
     """
-    url = f"{settings.BACKEND_BASE_URL}/api/v1/internal/applications/{application_id}/owner"
+    url = f"{settings.APPLICATION_SERVICE_URL}/api/v1/internal/applications/{application_id}/owner"
     headers = {"X-Internal-Secret": settings.APP_INTERNAL_SECRET}
 
     async with httpx.AsyncClient() as client:

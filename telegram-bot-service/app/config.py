@@ -7,6 +7,10 @@ class Settings(BaseSettings):
     
     # HTTP Services
     BACKEND_BASE_URL: str = "http://gateway-ms:8080"
+    # Прямой URL до application-service для service-to-service вызовов
+    # (например /api/v1/internal/applications/{id}/owner). НЕ ходим через
+    # gateway — internal endpoints не должны быть на публичной поверхности.
+    APPLICATION_SERVICE_URL: str = "http://application-service:8084"
     AI_SERVICE_BASE_URL: str = "http://ai-analysis-service:8000"
     APP_INTERNAL_SECRET: str
     
