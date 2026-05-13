@@ -11,5 +11,6 @@
     <include file="db/changelog/changes/v4_create_status_history.sql"/>
     <include file="db/changelog/changes/v5_add_applicant_demographics.sql"/>
     <include file="db/changelog/changes/v6_create_career_sessions.sql"/>
+    <include file="db/changelog/changes/v7_normalize_achievement_enums.sql"/>
 
 </databaseChangeLog>

@@ -159,20 +159,20 @@ PROGRAMS: list[tuple] = [
 ]
 
 ACHIEVEMENT_TEMPLATES = [
-    ("OLYMPIAD", "Республиканская олимпиада по математике", "Министерство образования РК", "MATH", "REPUBLIC", "WINNER_2"),
-    ("OLYMPIAD", "Олимпиада по физике «Звёздный путь»", "ФизМат школа НИШ", "PHYSICS", "REGIONAL", "WINNER_1"),
-    ("OLYMPIAD", "Олимпиада по информатике «Bebras»", "Astana IT University", "INFORMATICS", "REPUBLIC", "WINNER_3"),
-    ("OLYMPIAD", "Олимпиада по химии им. Аухадиева", "КазНУ", "CHEMISTRY", "REPUBLIC", "PARTICIPANT"),
-    ("COMPETITION", "Хакатон Astana Hub Demo Day", "Astana Hub", "INFORMATICS", "REPUBLIC", "WINNER_3"),
-    ("COMPETITION", "Robotics Cup of Kazakhstan", "Министерство образования РК", "ROBOTICS", "REPUBLIC", "WINNER_2"),
+    ("OLYMPIAD", "Республиканская олимпиада по математике", "Министерство образования РК", "MATH", "NATIONAL", "SECOND_PLACE"),
+    ("OLYMPIAD", "Олимпиада по физике «Звёздный путь»", "ФизМат школа НИШ", "PHYSICS", "REGIONAL", "FIRST_PLACE"),
+    ("OLYMPIAD", "Олимпиада по информатике «Bebras»", "Astana IT University", "INFORMATICS", "NATIONAL", "THIRD_PLACE"),
+    ("OLYMPIAD", "Олимпиада по химии им. Аухадиева", "КазНУ", "CHEMISTRY", "NATIONAL", "PARTICIPANT"),
+    ("COMPETITION", "Хакатон Astana Hub Demo Day", "Astana Hub", "INFORMATICS", "NATIONAL", "THIRD_PLACE"),
+    ("COMPETITION", "Robotics Cup of Kazakhstan", "Министерство образования РК", "ROBOTICS", "NATIONAL", "SECOND_PLACE"),
     ("COMPETITION", "Yandex Algorithms Cup", "Yandex.Algorithms", "INFORMATICS", "INTERNATIONAL", "PARTICIPANT"),
     ("PROJECT", "Платформа онлайн-расписания для школы", "Школьный совет", "INFORMATICS", "SCHOOL", "FINALIST"),
     ("PROJECT", "Telegram-бот для волонтёров поликлиники", "Поликлиника №3", "INFORMATICS", "REGIONAL", "FINALIST"),
-    ("VOLUNTEERING", "Координатор волонтёров проекта «Жасыл Қазақстан»", "Министерство экологии РК", None, "REPUBLIC", None),
+    ("VOLUNTEERING", "Координатор волонтёров проекта «Жасыл Қазақстан»", "Министерство экологии РК", None, "NATIONAL", None),
     ("LEADERSHIP", "Председатель школьного парламента", "Гимназия №25", None, "SCHOOL", None),
-    ("CREATIVE", "Финалист конкурса «JasNur»", "ОФ JasNur", "ART", "REPUBLIC", "FINALIST"),
-    ("SCIENCE", "Региональная научно-практическая конференция", "Управление образования", "BIOLOGY", "REGIONAL", "WINNER_2"),
-    ("SPORTS", "Призёр Республиканской спартакиады по шахматам", "Федерация шахмат РК", None, "REPUBLIC", "WINNER_3"),
+    ("CREATIVE", "Финалист конкурса «JasNur»", "ОФ JasNur", "ART", "NATIONAL", "FINALIST"),
+    ("SCIENCE", "Региональная научно-практическая конференция", "Управление образования", "BIOLOGY", "REGIONAL", "SECOND_PLACE"),
+    ("SPORTS", "Призёр Республиканской спартакиады по шахматам", "Федерация шахмат РК", None, "NATIONAL", "THIRD_PLACE"),
 ]
 
 # Распределение статусов на 40 кандидатов (индексы 0..39)
