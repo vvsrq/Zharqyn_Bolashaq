@@ -13,7 +13,9 @@
 - **Spring Boot 3.4.3**, Java 21, Gradle
 - **Spring Security** + JWT (JJWT 0.12.5, HS256)
 - **Spring Data JPA** + PostgreSQL (Supabase, общая БД)
-- **Liquibase** — создаёт и управляет таблицами `applications`, `personal_data`, `education`, `preferences`, `achievements`
+- **Liquibase** — создаёт и управляет таблицами `applications`, `personal_data`, `education`, `preferences`, `achievements`, `career_sessions`
+- **Spring Kafka** — публикация событий `ApplicationEvent` в топик `application.events`
+- **RabbitMQ** — отправка заявки в AI-анализ после подачи
 - **SpringDoc OpenAPI 2.8.5** — Swagger UI
 
 ---
@@ -51,6 +53,22 @@
 | updated_at | TIMESTAMP NOT NULL | Дата последнего изменения, `@UpdateTimestamp` |
 
 **Индексы:** `user_id`, `iin`, `status`
+
+### Таблица `career_sessions`
+Хранит результат профориентации между прохождением теста и созданием заявки. TTL — 7 дней.
+
+| Колонка | Тип | Описание |
+|---|---|---|
+| id | UUID PK | `gen_random_uuid()` |
+| user_id | UUID NOT NULL | UUID пользователя |
+| source | VARCHAR(20) NOT NULL | `TEST` (структурированный тест) или `TEXT` (анализ свободного текста) |
+| directions | JSONB NOT NULL | Массив рекомендованных направлений из AI-сервиса |
+| selected | VARCHAR(255) | Направление, которое выбрал кандидат |
+| motivation_draft | TEXT | Черновик мотивационного письма от AI |
+| created_at | TIMESTAMP NOT NULL | Дата создания, default NOW() |
+| expires_at | TIMESTAMP NOT NULL | Дата истечения, default NOW() + 7 дней |
+
+**Индексы:** `user_id`
 
 ### Таблица `personal_data`
 One-to-One с `applications` (UNIQUE на `application_id`).
@@ -146,6 +164,26 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
 `auth.getCredentials()` возвращает **email** пользователя.
 
 Все эндпоинты требуют JWT. Публичных эндпоинтов нет (они в status-service).
+
+---
+
+## Kafka события (ApplicationEventType)
+
+Все события публикуются в топик `application.events`.
+
+| Тип | Кто публикует | Описание |
+|---|---|---|
+| `SUBMITTED` | application-service | Заявка подана |
+| `CAREER_LINKED` | application-service | Заявка создана через профориентацию |
+| `AI_ANALYSIS_COMPLETED` | ai-analysis-service | AI-анализ завершён |
+| `REVIEWER_ASSIGNED` | review-service | Назначен ревьюер |
+| `DOCUMENT_UPLOADED` | document-service | Загружен документ |
+| `DOCUMENT_VERIFIED` | review-service | Документ проверен |
+| `DOCUMENT_REJECTED` | review-service | Документ отклонён |
+| `RECOMMENDATION_GIVEN` | review-service | Ревьюер дал рекомендацию |
+| `FINAL_DECISION` | review-service / admin-service | Финальное решение |
+| `COMMENT_ADDED` | review-service | Добавлен комментарий |
+| `STATUS_CHANGED` | admin-service | Статус изменён |
 
 ---
 
@@ -348,6 +386,95 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
 
 ---
 
+---
+
+### `POST /api/v1/career/session`
+Сохраняет результат профориентации (directions из AI-сервиса, выбранное направление, черновик мотивашки).
+Возвращает `sessionId`, который используется для создания заявки через `/from-career`.
+Сессия действительна **7 дней**.
+
+**Тело:**
+```json
+{
+  "source": "TEST",
+  "directions": ["IT", "Engineering", "Sciences"],
+  "selected": "IT",
+  "motivationDraft": "Я хочу стать разработчиком, потому что с детства увлекаюсь технологиями..."
+}
+```
+
+| Поле | Тип | Обязательно | Описание |
+|---|---|---|---|
+| `source` | `TEST` \| `TEXT` | ✅ | Откуда пришли рекомендации |
+| `directions` | array | ✅ | Список рекомендованных направлений от AI |
+| `selected` | string | ❌ | Направление которое выбрал кандидат |
+| `motivationDraft` | string | ❌ | Черновик мотивашки от AI |
+
+**Ответ `201`:**
+```json
+{
+  "sessionId": "15a3eb9f-3172-45cd-9aa9-fe3d8cfae314",
+  "expiresAt": "2026-05-14T09:18:54.431548729Z"
+}
+```
+
+---
+
+### `POST /api/v1/applications/from-career`
+Создаёт draft-заявку на основе сохранённой сессии профориентации.
+- Автоматически заполняет `motivationLetter` из черновика сессии
+- Если в каталоге найдена программа по выбранному направлению — добавляет её как `preferences[priority=1]`
+- Публикует событие `CAREER_LINKED` в Kafka
+
+**Тело:**
+```json
+{
+  "sessionId": "15a3eb9f-3172-45cd-9aa9-fe3d8cfae314",
+  "selected": "IT"
+}
+```
+
+| Поле | Тип | Обязательно | Описание |
+|---|---|---|---|
+| `sessionId` | UUID | ✅ | ID сессии из `/career/session` |
+| `selected` | string | ❌ | Переопределяет `selected` из сессии |
+
+**Ответ `201`:** полный `ApplicationResponse` с заполненным `motivationLetter`.
+
+**Ошибки:**
+- `400` — сессия не найдена, истекла или принадлежит другому пользователю
+
+**Пример полного флоу:**
+```bash
+# 1. Получить токен
+TOKEN=$(curl -s -X POST http://localhost:8081/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"Password123"}' \
+  | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
+
+# 2. Сохранить результат профориентации
+SESSION=$(curl -s -X POST http://localhost:8084/api/v1/career/session \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "source": "TEST",
+    "directions": ["IT", "Engineering"],
+    "selected": "IT",
+    "motivationDraft": "Я хочу изучать IT потому что это будущее."
+  }')
+
+SESSION_ID=$(echo $SESSION | grep -o '"sessionId":"[^"]*"' | cut -d'"' -f4)
+echo "Session ID: $SESSION_ID"
+
+# 3. Создать заявку из сессии
+curl -s -X POST http://localhost:8084/api/v1/applications/from-career \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"sessionId\":\"$SESSION_ID\",\"selected\":\"IT\"}"
+```
+
+---
+
 ### `POST /api/v1/applications/{id}/submit`
 Финальная подача заявки. Тело не нужно.
 
@@ -390,39 +517,56 @@ JWT содержит claims: `sub` (email), `id` (UUID пользователя)
 kz.bolashaq.applicationservice
 ├── ApplicationServiceApplication
 ├── config/
+│   ├── KafkaConfig             — producer конфигурация
 │   ├── SecurityConfig          — JWT фильтр-цепочка, все эндпоинты защищены
-│   └── SwaggerConfig           — Bearer JWT в Swagger UI
+│   ├── SwaggerConfig           — Bearer JWT в Swagger UI
+│   └── WebClientConfig         — RestTemplate бин для HTTP вызовов в catalog-service
 ├── controller/
-│   └── ApplicationController   — /api/v1/applications/**
+│   ├── ApplicationController   — /api/v1/applications/**
+│   ├── ApplicationHistoryController — /api/v1/applications/{id}/history
+│   └── CareerController        — /api/v1/career/session, /api/v1/applications/from-career
 ├── dto/
 │   ├── ApiResponse             — { status, message }
-│   ├── ApplicationResponse     — полная заявка (personal + education + preferences + achievements + narrative)
-│   ├── ApplicationSummaryResponse — краткий ответ для списка /me
+│   ├── ApplicationEvent        — Kafka-сообщение с builder
+│   ├── ApplicationEventType    — enum всех типов событий (вкл. CAREER_LINKED)
+│   ├── ApplicationResponse     — полная заявка
+│   ├── ApplicationSummaryResponse — краткий ответ для /me
+│   ├── CareerSessionRequest / CareerSessionResponse
+│   ├── FromCareerRequest
 │   ├── PersonalDataRequest / PersonalDataResponse
 │   ├── EducationRequest / EducationResponse
 │   ├── PreferenceItem / PreferencesRequest / PreferenceResponse
 │   ├── AchievementItemRequest / AchievementsRequest / AchievementResponse
-│   ├── NarrativeRequest
+│   └── NarrativeRequest
 ├── entity/
 │   ├── Application
+│   ├── CareerSession           — сессия профориентации (TTL 7 дней)
 │   ├── PersonalData
 │   ├── Education
 │   ├── Preference
 │   ├── Achievement
+│   ├── ApplicationStatusHistory
 │   └── enums/ApplicationStatus
 ├── exception/
 │   └── GlobalExceptionHandler
 ├── repository/
-│   ├── ApplicationRepository   — findByUserIdOrderByCreatedAtDesc, findByUserIdAndStatus
-│   ├── PersonalDataRepository  — findByApplicationId
-│   ├── EducationRepository     — findByApplicationId
-│   ├── PreferenceRepository    — findByApplicationId, deleteByApplicationId
-│   └── AchievementRepository   — findByApplicationId, deleteByApplicationId
+│   ├── ApplicationRepository
+│   ├── CareerSessionRepository — findByIdAndUserIdAndExpiresAtAfter
+│   ├── PersonalDataRepository
+│   ├── EducationRepository
+│   ├── PreferenceRepository
+│   ├── AchievementRepository
+│   └── ApplicationStatusHistoryRepository
 ├── security/
 │   ├── JwtService              — extractAllClaims, isTokenValid
 │   └── JwtAuthenticationFilter — gateway headers → principal=userId; JWT → principal=userId
 └── service/
-    └── ApplicationService      — вся бизнес-логика
+    ├── ApplicationService          — основная бизнес-логика заявок
+    ├── ApplicationEventPublisher   — публикация в Kafka
+    ├── ApplicationEventHistoryConsumer — запись истории событий
+    ├── ApplicationHistoryService   — чтение истории с фильтрацией по роли
+    ├── AiAnalysisPublisher         — отправка в RabbitMQ после submit
+    └── CareerSessionService        — создание сессий и заявок через профориентацию
 ```
 
 ---
