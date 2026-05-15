@@ -169,7 +169,7 @@ export function ApplicationDetailPage() {
               <div key={p.priority} className="rounded-xl bg-surface-50 p-4">
                 <span className="mr-3 text-sm font-bold text-brand-600">#{p.priority}</span>
                 <span className="text-sm text-surface-700">
-                  Программа: {p.programId.slice(0, 8)}... | ВУЗ: {p.universityId.slice(0, 8)}...
+                  Программа: {p.programId ? `${p.programId.slice(0, 8)}...` : '—'} | ВУЗ: {p.universityId ? `${p.universityId.slice(0, 8)}...` : '—'}
                 </span>
               </div>
             ))}

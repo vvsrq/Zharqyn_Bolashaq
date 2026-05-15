@@ -62,6 +62,20 @@ public class CareerSessionService {
     }
 
     @Transactional
+    public void updateSession(UUID userId, UUID sessionId, CareerSessionUpdateRequest req) {
+        CareerSession session = careerSessionRepository
+                .findByIdAndUserIdAndExpiresAtAfter(sessionId, userId, LocalDateTime.now())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Сессия не найдена, истекла или не принадлежит текущему пользователю"));
+
+        if (req.motivationDraft() != null) {
+            session.setMotivationDraft(req.motivationDraft());
+        }
+
+        careerSessionRepository.save(session);
+    }
+
+    @Transactional
     public ApplicationResponse createFromCareer(UUID userId, String userEmail, FromCareerRequest req) {
         CareerSession session = careerSessionRepository
                 .findByIdAndUserIdAndExpiresAtAfter(req.sessionId(), userId, LocalDateTime.now())

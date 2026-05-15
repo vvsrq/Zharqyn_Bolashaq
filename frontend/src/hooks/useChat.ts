@@ -22,7 +22,7 @@ export function useChat(apiCall: (history: ChatMessage[], newMsg: string) => Pro
 
     try {
       // Исключаем системные промпты или технические детали из истории, если они там есть.
-      const response = await apiCall(messages, userMsg);
+      const response = await apiCall(newHistory, userMsg);
       setMessages([...newHistory, { role: 'assistant', content: response.reply }]);
     } catch (err) {
       toast.error('Ошибка отправки сообщения');

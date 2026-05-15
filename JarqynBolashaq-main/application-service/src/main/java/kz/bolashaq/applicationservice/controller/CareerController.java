@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import kz.bolashaq.applicationservice.dto.ApplicationResponse;
 import kz.bolashaq.applicationservice.dto.CareerSessionRequest;
 import kz.bolashaq.applicationservice.dto.CareerSessionResponse;
+import kz.bolashaq.applicationservice.dto.CareerSessionUpdateRequest;
 import kz.bolashaq.applicationservice.dto.FromCareerRequest;
 import kz.bolashaq.applicationservice.service.CareerSessionService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,17 @@ public class CareerController {
         UUID userId = UUID.fromString(auth.getName());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(careerSessionService.createSession(userId, request));
+    }
+
+    @Operation(summary = "Обновить мотивационный черновик профориентации")
+    @PatchMapping("/api/v1/career/session/{id}")
+    public ResponseEntity<Void> updateSession(
+            @PathVariable("id") UUID sessionId,
+            @Valid @RequestBody CareerSessionUpdateRequest request,
+            Authentication auth) {
+        UUID userId = UUID.fromString(auth.getName());
+        careerSessionService.updateSession(userId, sessionId, request);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Создать заявку на основе результата профориентации")

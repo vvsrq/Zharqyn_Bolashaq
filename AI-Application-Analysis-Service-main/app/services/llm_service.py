@@ -431,16 +431,17 @@ class AIService:
             raise
 
     async def chat_message(self, history: list[dict], new_message: str) -> str:
-        """Чат с коучем. history - список формата [{"role": "user"/"model", "parts": ["text"]}]"""
+        """Чат с коучем. history - список формата [{"role": "user"/"model", "parts": ["text"]}] или [{"role": "user"/"assistant", "content": "...")]"""
         try:
             model = self._get_model()
+            normalized_history = [self._normalize_chat_message(item) for item in history]
             # Начинаем чат с историей
-            chat = model.start_chat(history=history)
+            chat = model.start_chat(history=normalized_history)
             
             # Отправляем системный промпт неявно (в Gemini 1.5 лучше передавать system_instruction при инициализации модели, 
             # но для простоты добавим контекст, если история пуста)
             prefix = ""
-            if not history:
+            if not normalized_history:
                 prefix = f"SYSTEM INSTRUCTION: {PROMPT_CHAT_SYSTEM}\n\nUSER MESSAGE: "
                 
             response = await asyncio.to_thread(
@@ -452,3 +453,23 @@ class AIService:
         except Exception as e:
             logger.error(f"Chat AI Error: {str(e)}")
             raise
+
+    @staticmethod
+    def _normalize_chat_message(message: dict) -> dict:
+        if not isinstance(message, dict):
+            raise ValueError('Chat history item must be a dict')
+
+        if 'parts' in message:
+            return message
+
+        if 'content' in message and 'role' in message:
+            return {
+                'role': message['role'],
+                'parts': [
+                    {
+                        'text': message['content']
+                    }
+                ]
+            }
+
+        raise ValueError('Unsupported chat history format')
