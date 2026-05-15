@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import engine as db_engine
 from app.models.chat import (
     ManagerAssistAudit,
     ManagerChatConversation,
@@ -120,9 +121,10 @@ class ChatService:
         # 3) собираем историю (без только что добавленного user-msg, его передадим как query)
         history = await self._load_history(db, conv.id, exclude_message_id=user_msg.id)
 
-        # 4) дёргаем LLM-пайплайн
+        # 4) дёргаем LLM-пайплайн. SQL выполняется на отдельном соединении из engine,
+        # чтобы read-only режим не зацепил транзакцию `db`, в которой мы пишем чат и audit.
         turn, generated_sql, rejected_reason = await self._ai.manager_assist(
-            query=query, db=db, history=history
+            query=query, engine=db_engine, history=history
         )
 
         # 5) сохраняем assistant-сообщение

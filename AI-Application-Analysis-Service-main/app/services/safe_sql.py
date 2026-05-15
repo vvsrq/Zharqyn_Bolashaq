@@ -23,7 +23,7 @@ from sqlglot import expressions as exp
 from sqlglot.errors import ParseError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 logger = logging.getLogger(__name__)
 
@@ -139,15 +139,20 @@ def validate_sql(raw_sql: str, allowed_tables: Iterable[str] = ALLOWED_TABLES) -
     return ValidatedSql(sql=rendered, limit=final_limit)
 
 
-async def execute_safe_sql(session: AsyncSession, validated: ValidatedSql) -> list[dict[str, Any]]:
-    """Выполняет валидированный SELECT в read-only транзакции с timeout."""
+async def execute_safe_sql(engine: AsyncEngine, validated: ValidatedSql) -> list[dict[str, Any]]:
+    """
+    Выполняет валидированный SELECT на ОТДЕЛЬНОМ соединении из engine —
+    чтобы read-only флаг и statement_timeout не зацепили транзакцию,
+    в которой ChatService потом пишет историю и audit-лог.
+    """
     try:
-        # SET LOCAL действует только в текущей транзакции.
-        await session.execute(text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}"))
-        await session.execute(text("SET LOCAL transaction_read_only = TRUE"))
-        result = await session.execute(text(validated.sql))
-        rows = [dict(row) for row in result.mappings().all()]
-        return rows
+        # engine.begin() явно начинает транзакцию — SET LOCAL без транзакции игнорируется.
+        async with engine.begin() as conn:
+            await conn.execute(text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}"))
+            await conn.execute(text("SET LOCAL transaction_read_only = TRUE"))
+            result = await conn.execute(text(validated.sql))
+            rows = [dict(row) for row in result.mappings().all()]
+            return rows
     except SQLAlchemyError as e:
         logger.warning(f"safe_sql execution failed: {e}")
         raise

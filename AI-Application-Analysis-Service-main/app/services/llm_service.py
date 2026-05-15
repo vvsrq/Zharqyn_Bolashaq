@@ -6,7 +6,7 @@ import logging
 import google.generativeai as genai
 
 from app.core.config import settings
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.schemas.admin import ApplicationRef, ManagerAssistTurn
 from app.schemas.analysis import AIAnalysisLLMOutput
@@ -216,7 +216,7 @@ class AIService:
     async def manager_assist(
         self,
         query: str,
-        db: AsyncSession,
+        engine: AsyncEngine,
         history: list[dict] | None = None,
     ) -> tuple[ManagerAssistTurn, str | None, str | None]:
         """
@@ -288,9 +288,10 @@ class AIService:
                 f"unsafe_sql: {e}",
             )
 
-        # --- Шаг 3: выполнение ---
+        # --- Шаг 3: выполнение (на отдельном соединении, чтобы read-only флаг
+        # не зацепил транзакцию ChatService с INSERT'ами в чат/audit) ---
         try:
-            rows = await execute_safe_sql(db, validated)
+            rows = await execute_safe_sql(engine, validated)
         except Exception as e:
             logger.error(f"Manager Assist SQL exec error: {e}")
             return (
