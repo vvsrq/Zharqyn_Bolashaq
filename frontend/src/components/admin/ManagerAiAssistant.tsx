@@ -1,171 +1,485 @@
 // src/components/admin/ManagerAiAssistant.tsx
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, FormEvent, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Bot, X, Sparkles, AlertCircle } from 'lucide-react';
+import {
+  Bot,
+  X,
+  Sparkles,
+  AlertCircle,
+  Plus,
+  Trash2,
+  MessageSquare,
+  Loader2,
+  ChevronDown,
+  ChevronRight,
+  User as UserIcon,
+} from 'lucide-react';
 import { adminApi } from '@/api/admin';
-import type { AiAssistResponse } from '@/types';
+import type {
+  AiAssistResponse,
+  ApplicationRef,
+  ChatMessage,
+  ChatSummary,
+  AiConfidence,
+} from '@/types';
 import { Spinner, StatusBadge } from '@/components/ui';
 import ReactMarkdown from 'react-markdown';
 import { cn } from '@/utils/helpers';
 
+const CONFIDENCE_BADGE: Record<AiConfidence, string> = {
+  HIGH: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
+  LOW: 'bg-red-100 text-red-800 border-red-200',
+};
+
+const SUGGESTIONS = [
+  'Топ-5 заявок по ЕНТ',
+  '10 худших по GPA',
+  'Сколько заявок в каждом статусе',
+  'Средний AI score по регионам',
+];
+
+function relativeDate(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (sameDay) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+}
+
 export function ManagerAiAssistant() {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<AiAssistResponse | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
+  const [sending, setSending] = useState(false);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [activeMessages, setActiveMessages] = useState<ChatMessage[]>([]);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [chatsLoading, setChatsLoading] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const threadEndRef = useRef<HTMLDivElement>(null);
 
-  // Открытие по Cmd+K или Ctrl+K
+  // Открытие по Cmd/Ctrl+K
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handler = (e: globalThis.KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        setIsOpen((prev) => !prev);
+        setIsOpen((v) => !v);
       }
       if (e.key === 'Escape' && isOpen) {
         setIsOpen(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
   }, [isOpen]);
 
-  // Фокус на инпут при открытии
+  // При открытии — фокус и подгрузка списка чатов
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    } else {
-      setQuery('');
-      setResult(null);
-    }
+    if (!isOpen) return;
+    setTimeout(() => inputRef.current?.focus(), 80);
+    void refreshChats();
   }, [isOpen]);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    
-    setLoading(true);
-    try {
-      const { data } = await adminApi.aiAssist(query);
-      setResult(data);
-    } catch {
-      // Игнорируем ошибку здесь, можно добавить toast
-    } finally {
-      setLoading(false);
+  // Скролл вниз при новом сообщении
+  useEffect(() => {
+    if (activeMessages.length > 0) {
+      threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  };
+  }, [activeMessages.length]);
 
-  const confidenceColors = {
-    HIGH: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
-    LOW: 'bg-red-100 text-red-800 border-red-200',
-  };
+  const refreshChats = useCallback(async () => {
+    setChatsLoading(true);
+    try {
+      const { data } = await adminApi.listChats();
+      setChats(data);
+    } catch {
+      // silent — список просто будет пустым
+    } finally {
+      setChatsLoading(false);
+    }
+  }, []);
+
+  const openChat = useCallback(async (chatId: string) => {
+    setActiveChatId(chatId);
+    setLoadingChat(true);
+    try {
+      const { data } = await adminApi.getChat(chatId);
+      setActiveMessages(data.messages);
+    } catch {
+      setActiveMessages([]);
+    } finally {
+      setLoadingChat(false);
+    }
+  }, []);
+
+  const startNewChat = useCallback(() => {
+    setActiveChatId(null);
+    setActiveMessages([]);
+    setQuery('');
+    setTimeout(() => inputRef.current?.focus(), 30);
+  }, []);
+
+  const removeChat = useCallback(
+    async (chatId: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!confirm('Удалить этот чат?')) return;
+      try {
+        await adminApi.deleteChat(chatId);
+        setChats((prev) => prev.filter((c) => c.id !== chatId));
+        if (activeChatId === chatId) {
+          startNewChat();
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [activeChatId, startNewChat]
+  );
+
+  const handleSubmit = useCallback(
+    async (e?: FormEvent) => {
+      e?.preventDefault();
+      const trimmed = query.trim();
+      if (!trimmed || sending) return;
+
+      // Optimistic user message
+      const optimisticUser: ChatMessage = {
+        id: `tmp-${Date.now()}`,
+        role: 'user',
+        content: trimmed,
+        created_at: new Date().toISOString(),
+      };
+      setActiveMessages((prev) => [...prev, optimisticUser]);
+      setQuery('');
+      setSending(true);
+
+      try {
+        const { data } = await adminApi.aiAssist(trimmed, activeChatId ?? undefined);
+        const assistantMsg = aiResponseToMessage(data);
+        setActiveMessages((prev) => [...prev, assistantMsg]);
+        if (!activeChatId) {
+          setActiveChatId(data.conversation_id);
+        }
+        await refreshChats();
+      } catch {
+        setActiveMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: 'assistant',
+            content: 'Не удалось получить ответ. Попробуйте ещё раз.',
+            confidence: 'LOW',
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      } finally {
+        setSending(false);
+        setTimeout(() => inputRef.current?.focus(), 30);
+      }
+    },
+    [activeChatId, query, refreshChats, sending]
+  );
+
+  const handleInputKey = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        void handleSubmit();
+      }
+    },
+    [handleSubmit]
+  );
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[10vh]">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-surface-900/40 backdrop-blur-sm" onClick={() => setIsOpen(false)} />
-      
-      {/* Modal */}
-      <div className="relative w-full max-w-2xl animate-scale-in overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-surface-200 mx-4 flex flex-col max-h-[80vh]">
-        {/* Search Input */}
-        <form onSubmit={handleSearch} className="relative flex items-center border-b border-surface-200 bg-surface-50 px-4">
-          <Search className="h-5 w-5 text-brand-500" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Спросите ИИ-помощника (например: 'Покажи лучшие заявки из Алматы')..."
-            className="w-full bg-transparent px-4 py-4 text-surface-900 placeholder:text-surface-400 focus:outline-none"
-          />
-          {loading ? (
-            <Spinner className="h-5 w-5 text-brand-500" />
-          ) : (
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-block text-xs font-medium text-surface-400 border border-surface-200 rounded px-1.5 py-0.5 bg-white shadow-sm">Enter</span>
-              <button type="button" onClick={() => setIsOpen(false)} className="rounded-lg p-1 text-surface-400 hover:bg-surface-200 hover:text-surface-700">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-          )}
-        </form>
+    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[6vh]">
+      <div
+        className="absolute inset-0 bg-surface-900/40 backdrop-blur-sm"
+        onClick={() => setIsOpen(false)}
+      />
+      <div className="relative mx-4 flex max-h-[88vh] w-full max-w-5xl animate-scale-in flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-surface-200">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <Bot className="h-5 w-5 text-brand-600" />
+            <span className="text-sm font-semibold text-surface-900">AI-помощник менеджера</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-surface-400 sm:inline">
+              <kbd className="rounded border bg-white px-1 font-mono">Esc</kbd> чтобы закрыть
+            </span>
+            <button
+              onClick={() => setIsOpen(false)}
+              className="rounded-lg p-1 text-surface-400 transition-colors hover:bg-surface-200 hover:text-surface-700"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
 
-        {/* Results Area */}
-        <div className="overflow-y-auto p-4 flex-1 bg-white">
-          {!result && !loading && (
-            <div className="py-12 text-center">
-              <Sparkles className="mx-auto h-12 w-12 text-brand-200 mb-4" />
-              <p className="text-surface-500 font-medium">Чем я могу помочь вам сегодня?</p>
-              <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <button onClick={() => setQuery('Топ-5 заявок с AI score > 80')} className="text-xs bg-brand-50 text-brand-700 px-3 py-1.5 rounded-full hover:bg-brand-100 transition-colors">Топ-5 заявок с AI score &gt; 80</button>
-                <button onClick={() => setQuery('Заявки ожидающие документов')} className="text-xs bg-brand-50 text-brand-700 px-3 py-1.5 rounded-full hover:bg-brand-100 transition-colors">Ожидающие документов</button>
-              </div>
-            </div>
-          )}
-
-          {result && (
-            <div className="animate-fade-in space-y-6">
-              {/* Answer */}
-              <div className="flex gap-4 items-start">
-                <div className="flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-brand-600">
-                  <Bot className="h-5 w-5" />
+        <div className="flex flex-1 min-h-0">
+          {/* Sidebar */}
+          <aside className="hidden w-64 flex-col border-r border-surface-200 bg-surface-50/60 sm:flex">
+            <button
+              onClick={startNewChat}
+              className="m-2 flex items-center justify-center gap-2 rounded-lg border border-dashed border-brand-300 bg-white px-3 py-2 text-sm font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-50"
+            >
+              <Plus className="h-4 w-4" />
+              Новый чат
+            </button>
+            <div className="flex-1 overflow-y-auto px-2 pb-2">
+              {chatsLoading ? (
+                <div className="flex justify-center py-6">
+                  <Spinner className="h-5 w-5 text-brand-500" />
                 </div>
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-surface-900">ИИ Ассистент</span>
-                    <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider flex items-center gap-1", confidenceColors[result.confidence])}>
-                      {result.confidence === 'LOW' && <AlertCircle className="h-3 w-3" />}
-                      Confidence: {result.confidence}
-                    </span>
-                  </div>
-                  <div className="text-sm text-surface-700 leading-relaxed prose prose-sm max-w-none prose-p:mb-2 prose-ul:my-2 prose-li:my-0.5">
-                    <ReactMarkdown>{result.answer}</ReactMarkdown>
-                  </div>
-                </div>
-              </div>
-
-              {/* Applications List */}
-              {result.applications?.length > 0 && (
-                <div className="pt-4 border-t border-surface-100">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-surface-500 mb-3">Найденные заявки ({result.applications.length})</h4>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {result.applications.map((app) => (
-                      <div
-                        key={app.application_id}
-                        onClick={() => {
-                          setIsOpen(false);
-                          navigate(`/review/applications/${app.application_id}`);
-                        }}
-                        className="group flex flex-col justify-between p-3 rounded-xl border border-surface-200 bg-surface-50 hover:bg-brand-50 hover:border-brand-200 cursor-pointer transition-colors"
-                      >
-                        <div className="flex justify-between items-start mb-2">
-                          <span className="font-medium text-surface-900 text-sm group-hover:text-brand-700 truncate">{app.applicant_name}</span>
-                          <StatusBadge status={app.status} />
-                        </div>
-                        <div className="flex justify-between items-end">
-                          <span className="text-xs font-mono text-surface-500">#{app.application_id.slice(0,8)}</span>
-                          {app.ai_score !== undefined && (
-                            <span className="text-xs font-bold text-brand-600 bg-white px-2 py-0.5 rounded-md border shadow-sm">AI Score: {app.ai_score}</span>
+              ) : chats.length === 0 ? (
+                <p className="px-2 py-4 text-center text-xs text-surface-400">
+                  История чатов появится здесь
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {chats.map((c) => {
+                    const active = c.id === activeChatId;
+                    return (
+                      <li key={c.id}>
+                        <button
+                          onClick={() => openChat(c.id)}
+                          className={cn(
+                            'group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                            active
+                              ? 'bg-brand-100 text-brand-900'
+                              : 'text-surface-700 hover:bg-surface-200/70'
                           )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 flex-shrink-0 opacity-60" />
+                          <span className="flex-1 truncate">{c.title}</span>
+                          <span className="text-[10px] text-surface-400">
+                            {relativeDate(c.updated_at)}
+                          </span>
+                          <span
+                            onClick={(e) => removeChat(c.id, e)}
+                            className="rounded p-1 text-surface-400 opacity-0 hover:bg-red-100 hover:text-red-600 group-hover:opacity-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
+          </aside>
+
+          {/* Thread */}
+          <section className="flex flex-1 flex-col bg-white min-w-0">
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              {loadingChat ? (
+                <div className="flex h-full items-center justify-center">
+                  <Spinner className="h-6 w-6 text-brand-500" />
+                </div>
+              ) : activeMessages.length === 0 ? (
+                <EmptyState onPick={(text) => setQuery(text)} />
+              ) : (
+                <ul className="space-y-5">
+                  {activeMessages.map((m) => (
+                    <li key={m.id}>
+                      <MessageBubble message={m} onOpenApp={(id) => {
+                        setIsOpen(false);
+                        navigate(`/review/applications/${id}`);
+                      }} />
+                    </li>
+                  ))}
+                  {sending && (
+                    <li>
+                      <div className="flex items-center gap-3 text-sm text-surface-500">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Думаю...
+                      </div>
+                    </li>
+                  )}
+                  <div ref={threadEndRef} />
+                </ul>
+              )}
+            </div>
+
+            <form
+              onSubmit={handleSubmit}
+              className="border-t border-surface-200 bg-surface-50 px-4 py-3"
+            >
+              <div className="flex items-end gap-2">
+                <textarea
+                  ref={inputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={handleInputKey}
+                  rows={1}
+                  placeholder="Спросите что-нибудь по заявкам... (Enter — отправить, Shift+Enter — новая строка)"
+                  className="min-h-[42px] max-h-32 flex-1 resize-none rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm text-surface-900 placeholder:text-surface-400 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !query.trim()}
+                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {sending ? <Spinner className="h-4 w-4" /> : 'Отправить'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function aiResponseToMessage(r: AiAssistResponse): ChatMessage {
+  // Бэкенд кладёт raw_rows отдельно — упакуем в поле applications для UI,
+  // если application_id присутствует.
+  return {
+    id: r.message_id,
+    role: 'assistant',
+    content: r.answer,
+    sql_used: r.sql_used,
+    applications: r.applications?.length
+      ? r.applications
+      : (r.raw_rows ?? []).filter((row) => row.application_id).map((row) => row as ApplicationRef),
+    confidence: r.confidence,
+    created_at: r.created_at,
+  };
+}
+
+function EmptyState({ onPick }: { onPick: (text: string) => void }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+      <Sparkles className="mb-3 h-10 w-10 text-brand-300" />
+      <p className="text-sm font-medium text-surface-600">
+        Задайте вопрос по заявкам — я сама напишу SQL и пришлю ответ.
+      </p>
+      <div className="mt-4 flex max-w-md flex-wrap justify-center gap-2">
+        {SUGGESTIONS.map((s) => (
+          <button
+            key={s}
+            onClick={() => onPick(s)}
+            className="rounded-full bg-brand-50 px-3 py-1.5 text-xs text-brand-700 transition-colors hover:bg-brand-100"
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  onOpenApp,
+}: {
+  message: ChatMessage;
+  onOpenApp: (id: string) => void;
+}) {
+  const [showSql, setShowSql] = useState(false);
+  const isUser = message.role === 'user';
+
+  if (isUser) {
+    return (
+      <div className="flex items-start gap-3">
+        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-surface-200 text-surface-600">
+          <UserIcon className="h-4 w-4" />
+        </div>
+        <div className="flex-1 rounded-xl bg-surface-100 px-3 py-2 text-sm text-surface-800 whitespace-pre-wrap">
+          {message.content}
+        </div>
+      </div>
+    );
+  }
+
+  const apps = message.applications ?? [];
+
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-600">
+        <Bot className="h-4 w-4" />
+      </div>
+      <div className="flex-1 space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-surface-700">ИИ Ассистент</span>
+          {message.confidence && (
+            <span
+              className={cn(
+                'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                CONFIDENCE_BADGE[message.confidence]
+              )}
+            >
+              {message.confidence === 'LOW' && <AlertCircle className="h-3 w-3" />}
+              {message.confidence}
+            </span>
           )}
         </div>
-        
-        {/* Footer info */}
-        <div className="bg-surface-50 px-4 py-2 text-xs text-surface-400 border-t border-surface-200 text-center flex items-center justify-between">
-          <span>Работает на базе внутренней LLM-модели</span>
-          <span className="hidden sm:inline">Нажмите <kbd className="font-mono bg-white border rounded px-1">Esc</kbd> чтобы закрыть</span>
+        <div className="prose prose-sm max-w-none text-sm leading-relaxed text-surface-800 prose-p:mb-2 prose-ul:my-2 prose-li:my-0.5">
+          <ReactMarkdown>{message.content}</ReactMarkdown>
         </div>
+
+        {apps.length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {apps.slice(0, 6).map((app) => {
+              if (!app.application_id) return null;
+              return (
+                <button
+                  key={app.application_id}
+                  onClick={() => onOpenApp(app.application_id!)}
+                  className="group flex flex-col gap-1 rounded-xl border border-surface-200 bg-surface-50 p-3 text-left transition-colors hover:border-brand-300 hover:bg-brand-50"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="truncate text-sm font-medium text-surface-900 group-hover:text-brand-700">
+                      {app.applicant_name || '—'}
+                    </span>
+                    {app.status && <StatusBadge status={app.status as never} />}
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono text-surface-400">
+                      #{app.application_id.slice(0, 8)}
+                    </span>
+                    {(app.reviewer_total_score ?? app.ai_score) !== undefined && (
+                      <span className="rounded-md border bg-white px-1.5 py-0.5 font-bold text-brand-600 shadow-sm">
+                        {app.reviewer_total_score ?? app.ai_score}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {message.sql_used && (
+          <div className="rounded-lg border border-surface-200 bg-surface-50/60">
+            <button
+              onClick={() => setShowSql((v) => !v)}
+              className="flex w-full items-center gap-1 px-2.5 py-1.5 text-left text-xs font-medium text-surface-500 hover:text-surface-700"
+            >
+              {showSql ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
+              )}
+              SQL запрос
+            </button>
+            {showSql && (
+              <pre className="overflow-x-auto px-3 pb-2 pt-1 text-[11px] leading-snug text-surface-700">
+                {message.sql_used}
+              </pre>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

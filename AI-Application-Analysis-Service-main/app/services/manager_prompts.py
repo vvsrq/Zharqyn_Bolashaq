@@ -1,147 +1,190 @@
-# app/services/manager_prompts.py
 """
-Промпты для AI-помощника менеджера: NL2SQL (выбор шаблона + параметры)
-и second-pass суммаризация результатов в человеко-читаемый ответ.
+Prompts для AI-помощника менеджера.
+
+Старая версия использовала жёсткий whitelist шаблонов. Сейчас LLM сама пишет
+SELECT поверх единственной view `applications_safe` — все ограничения наложены
+на уровне валидатора + view (без PII).
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+import json
+from typing import Any, Iterable
+
+from app.services.safe_view import SAFE_VIEW_NAME, SAFE_VIEW_SCHEMA_DOC
 
 
-_TEMPLATE_GUIDE = """
-Available SQL templates (you MUST pick exactly one of these names, or null):
-
-1. top_by_region — top applications from a specific region.
-   Params: region (string, e.g. "Алматы", "Астана", "Шымкент"), limit (int, default 10).
-   Use when user asks "топ из <region>", "кандидаты из <region>", "лучшие <region>".
-
-2. top_overall — top applications overall, no region filter.
-   Params: limit (int, default 10).
-   Use for "топ-N", "лучшие в наборе", "сильнейшие кандидаты".
-
-3. by_recommendation — applications grouped by reviewer's recommendation value.
-   Params: recommendation (one of: APPROVE, REJECT, REQUEST_DOCUMENTS), limit (int, default 20).
-   Use when user asks who reviewer recommended TO approve / reject / request docs from.
-
-4. by_status — applications in a specific application status.
-   Params: status (one of: SUBMITTED, ENT_VERIFIED, UNDER_REVIEW, APPROVED, REJECTED, WAITING_DOCUMENTS), limit (int, default 20).
-   Use for FINAL state queries like "кого одобрили", "кого отклонили", "кто ждёт документы", "на рассмотрении".
-
-5. by_program — applications targeting a specific program (priority=1 preference).
-   Params: program_query (string — fragment of program code or program name), limit (int, default 20).
-   Use when user mentions a specific program name or code.
-
-6. search_by_name — find applications by applicant's first or last name.
-   Params: name_pattern (string), limit (int, default 20).
-   Use when user provides a personal name.
-
-DISAMBIGUATION HINTS:
-- "кого отклонили" → by_status with status=REJECTED  (final outcome)
-- "кого рекомендовал отклонить" → by_recommendation with recommendation=REJECT
-- "кого одобрили" → by_status with status=APPROVED
-- "кого рекомендовал одобрить" → by_recommendation with recommendation=APPROVE
-- "сколько заявок из Алматы" — pick top_by_region with limit=50, the count will be derived in summarization
-
-If the user's query does NOT clearly map to any template (weather, jokes, generic chat,
-queries about PII like phones/addresses/essays), return:
-  {{"template": null, "reason": "<short reason in user's language>"}}
-"""
-
-
-_FEW_SHOT = """
-EXAMPLES:
+_FEW_SHOT_SQL = """
+EXAMPLES (Postgres, only `applications_safe`, always include LIMIT):
 
 User: "Покажи топ-5 заявок из Алматы"
-Output: {{"template": "top_by_region", "params": {{"region": "Алматы", "limit": 5}}}}
+SQL: SELECT applicant_name, region, ai_score, reviewer_total_score, recommendation, status
+     FROM applications_safe
+     WHERE region ILIKE '%Алматы%'
+     ORDER BY COALESCE(reviewer_total_score, ai_score, 0) DESC NULLS LAST
+     LIMIT 5;
 
-User: "Кто самые сильные кандидаты в наборе?"
-Output: {{"template": "top_overall", "params": {{"limit": 10}}}}
+User: "5 худших заявок по ЕНТ"
+SQL: SELECT applicant_name, region, ent_score, gpa, status
+     FROM applications_safe
+     WHERE ent_score IS NOT NULL
+     ORDER BY ent_score ASC
+     LIMIT 5;
 
-User: "Кого рецензенты рекомендовали к одобрению?"
-Output: {{"template": "by_recommendation", "params": {{"recommendation": "APPROVE", "limit": 20}}}}
+User: "Топ 10 по GPA из Астаны со статусом UNDER_REVIEW"
+SQL: SELECT applicant_name, region, gpa, ent_score, status
+     FROM applications_safe
+     WHERE region ILIKE '%Астана%' AND status = 'UNDER_REVIEW'
+     ORDER BY gpa DESC NULLS LAST
+     LIMIT 10;
 
-User: "Сколько заявок отклонено?"
-Output: {{"template": "by_status", "params": {{"status": "REJECTED", "limit": 50}}}}
+User: "Сколько заявок в каждом статусе?"
+SQL: SELECT status, COUNT(*) AS total
+     FROM applications_safe
+     GROUP BY status
+     ORDER BY total DESC
+     LIMIT 50;
 
-User: "Покажи кандидатов на Computer Science"
-Output: {{"template": "by_program", "params": {{"program_query": "Computer Science", "limit": 20}}}}
+User: "Средний AI score по регионам, топ-10"
+SQL: SELECT region, ROUND(AVG(ai_score)::numeric, 1) AS avg_ai_score, COUNT(*) AS total
+     FROM applications_safe
+     WHERE ai_score IS NOT NULL
+     GROUP BY region
+     ORDER BY avg_ai_score DESC NULLS LAST
+     LIMIT 10;
 
-User: "Заявка Алмата Сейтжанова"
-Output: {{"template": "search_by_name", "params": {{"name_pattern": "Сейтжанов", "limit": 20}}}}
+User: "Кого рецензенты рекомендовали одобрить?"
+SQL: SELECT applicant_name, region, reviewer_total_score, ai_score, status
+     FROM applications_safe
+     WHERE recommendation = 'APPROVE'
+     ORDER BY reviewer_total_score DESC NULLS LAST
+     LIMIT 25;
 
-User: "Кто ждёт документы?"
-Output: {{"template": "by_status", "params": {{"status": "WAITING_DOCUMENTS", "limit": 30}}}}
+User: "Найди заявки Сейтжанова"
+SQL: SELECT applicant_name, region, status, ai_score, reviewer_total_score
+     FROM applications_safe
+     WHERE last_name ILIKE '%Сейтжанов%' OR first_name ILIKE '%Сейтжанов%'
+     ORDER BY last_name, first_name
+     LIMIT 25;
+
+User: "Конверсия по регионам — сколько одобрено и отклонено"
+SQL: SELECT region,
+            COUNT(*) FILTER (WHERE status = 'APPROVED') AS approved,
+            COUNT(*) FILTER (WHERE status = 'REJECTED') AS rejected,
+            COUNT(*) AS total
+     FROM applications_safe
+     GROUP BY region
+     ORDER BY total DESC
+     LIMIT 25;
 
 User: "Покажи мне essay Алмата"
-Output: {{"template": null, "reason": "Тексты эссе и мотивационных писем не выдаются через ассистента — это персональные данные."}}
+Action: REFUSE — essay/motivation_letter/iin/phone/address/email — это PII, недоступны.
 
 User: "Какая погода в Астане?"
-Output: {{"template": null, "reason": "Я отвечаю только на вопросы о заявках на платформе."}}
+Action: REFUSE — вне домена грантовой платформы.
 """
 
 
-PROMPT_NL2SQL = (
-    "You are the SQL-template router for a grant-application admin AI.\n"
-    "Given a manager's natural-language query (Russian, Kazakh, or English),\n"
-    "select EXACTLY ONE template and extract its parameters as JSON.\n"
-    "Respond with ONLY valid JSON, no markdown.\n\n"
-    f"{_TEMPLATE_GUIDE}\n"
-    f"{_FEW_SHOT}\n"
-    "OUTPUT SCHEMA:\n"
-    '  {{"template": "top_by_region" | "top_overall" | "by_recommendation" |\n'
-    '              "by_status" | "by_program" | "search_by_name" | null,\n'
-    '   "params": {{ ... }} | null,\n'
-    '   "reason": "string (only when template is null)"}}\n\n'
-    "USER QUERY: {query}\n"
-)
+_PROMPT_RULES = """
+You generate ONE Postgres SELECT for the manager analytics view.
 
+HARD RULES:
+- Only ONE SELECT statement (CTE `WITH ... SELECT` is OK).
+- ONLY table `applications_safe` may appear in FROM/JOIN. No other tables, schemas, or system catalogs.
+- Always include `LIMIT` (default 25, max 100). Pick a sensible value from the user's question.
+- Never use INSERT/UPDATE/DELETE/CREATE/DROP/ALTER/COPY/GRANT.
+- Never reference essay, motivation_letter, phone, address, iin, user_email, ent_certificate_num — they don't exist in the view.
+- Use Russian column aliases only when the user asked for a specific name; otherwise keep snake_case identifiers from the view.
+- Use ILIKE for case-insensitive text matching ('%fragment%').
+- Prefer `COALESCE(reviewer_total_score, ai_score)` when the user just says "score / балл / скор".
+- For "топ N" use `ORDER BY ... DESC NULLS LAST LIMIT N`. For "худшие" — ASC.
 
-def build_nl2sql_prompt(query: str) -> str:
-    return PROMPT_NL2SQL.format(query=query)
+OUT OF SCOPE:
+- Off-topic questions (weather, jokes, generic chit-chat).
+- Requests for raw PII columns.
+- Anything that needs data outside the view.
 
-
-_SUMMARY_RULES = """
-RULES for the answer text:
-- Reply in the user's language (auto-detect from the query). Russian by default.
-- Be concise: 1-3 sentences + a short list of top results (max 5 items).
-- For each listed application use ONLY: applicant_name, region (if known),
-  program_name (if known), reviewer_total_score (or ai_score if total is null),
-  recommendation (if known).
-- NEVER invent fields. NEVER mention essay, motivation letter, phone, email, IIN.
-- If results are empty, say "По вашему запросу заявок не найдено." and suggest
-  reformulating (different region, different status, etc).
-- If the count exceeds the listed sample, mention "всего N результатов".
+OUTPUT FORMAT — strict JSON, no markdown, no commentary:
+  {{
+    "decision": "sql" | "refuse",
+    "sql": "SELECT ... LIMIT N;"  (only when decision=sql),
+    "reason": "<short reason in user's language>"  (only when decision=refuse)
+  }}
 """
+
+
+def build_sql_prompt(query: str, history: Iterable[dict[str, Any]]) -> str:
+    """
+    history: последние сообщения чата [{role: "user"|"assistant", content: "..."}].
+    Берётся только текст — без applications/sql_used, чтобы LLM понимала контекст
+    «а из них в Алматы», но не пыталась повторно «писать SQL по SQL».
+    """
+    recent = list(history)[-6:]
+    history_block = ""
+    if recent:
+        rendered = []
+        for m in recent:
+            role = "Manager" if m.get("role") == "user" else "Assistant"
+            content = (m.get("content") or "").strip()
+            if not content:
+                continue
+            rendered.append(f"{role}: {content}")
+        if rendered:
+            history_block = "RECENT CHAT (oldest→newest):\n" + "\n".join(rendered) + "\n\n"
+
+    return (
+        "You are the SQL writer for an admin AI assistant on a Kazakhstan grant platform.\n"
+        "The manager talks to you in Russian, Kazakh, or English. Generate SQL accordingly.\n\n"
+        f"SCHEMA:\n{SAFE_VIEW_SCHEMA_DOC}\n"
+        f"{_FEW_SHOT_SQL}\n"
+        f"{_PROMPT_RULES}\n"
+        f"{history_block}"
+        f"USER QUERY: {query}\n"
+    )
 
 
 def build_summary_prompt(
-    query: str, template_name: str, params: Dict[str, Any], rows: List[Dict[str, Any]]
+    query: str,
+    sql: str,
+    rows: list[dict[str, Any]],
+    history: Iterable[dict[str, Any]],
 ) -> str:
-    import json
-    rows_json = json.dumps(rows, ensure_ascii=False, default=str)
-    params_json = json.dumps(params, ensure_ascii=False)
+    """Второй проход: формулирует человеческий ответ по строкам результата."""
+    head = rows[:10]
+    rows_json = json.dumps(head, ensure_ascii=False, default=str)
+    extra = max(0, len(rows) - len(head))
+    recent_pairs = []
+    for m in list(history)[-4:]:
+        role = "Manager" if m.get("role") == "user" else "Assistant"
+        c = (m.get("content") or "").strip()
+        if c:
+            recent_pairs.append(f"{role}: {c}")
+    history_block = ("\nRECENT CHAT:\n" + "\n".join(recent_pairs) + "\n") if recent_pairs else ""
+
     return (
         "You are an AI assistant for a grant program manager.\n"
-        f"The manager asked: {query!r}\n"
-        f"Template chosen: {template_name}\n"
-        f"Params: {params_json}\n"
-        f"Total rows returned: {len(rows)}\n\n"
-        f"DATA (whitelist fields only):\n{rows_json}\n\n"
-        f"{_SUMMARY_RULES}\n"
-        "Write the answer text now. Plain text, no markdown, no JSON wrapper."
+        f"Manager asked: {query!r}\n"
+        f"You executed SQL:\n{sql}\n"
+        f"It returned {len(rows)} row(s); first {len(head)} shown below.\n"
+        f"Extra not shown: {extra}.\n\n"
+        f"DATA (JSON):\n{rows_json}\n"
+        f"{history_block}\n"
+        "RULES:\n"
+        "- Reply in the manager's language (auto-detect; default Russian).\n"
+        "- Keep it concise: 1–3 sentences + a short bulleted list when appropriate.\n"
+        "- Mention specific numbers from DATA. Don't invent fields.\n"
+        "- If rows is empty, say so kindly and suggest reformulating.\n"
+        "- Never mention internal column names that look like jargon — phrase naturally.\n"
+        "- No markdown headers, no JSON wrapper. Plain text + simple bullets only.\n"
     )
 
 
 def build_refusal_answer(reason: str) -> str:
-    """
-    Финальный ответ для случая, когда NL2SQL вернул template=null.
-    Включает примеры допустимых запросов, чтобы менеджер переформулировал.
-    """
     return (
         f"{reason}\n\n"
-        "Я могу ответить, например, на:\n"
-        "• «покажи топ-5 заявок из Алматы»\n"
-        "• «кого рецензенты рекомендовали одобрить»\n"
-        "• «сколько заявок в статусе на рассмотрении»\n"
+        "Я могу, например:\n"
+        "• «топ-5 заявок по ЕНТ»\n"
+        "• «худшие 10 по GPA»\n"
+        "• «средний балл AI по регионам»\n"
+        "• «сколько заявок в статусе APPROVED по программе X»\n"
         "• «найди заявку Сейтжанова»"
     )

@@ -289,21 +289,55 @@ export interface AssignRoleRequest {
 // Бэкенд (admin-service /admin/ai/assist) отдаёт snake_case в applications[]
 // и поле sql_used. До унификации DTO держим формат как есть.
 export interface ApplicationRef {
-  application_id: string;
-  applicant_name: string;
+  application_id?: string;
+  applicant_name?: string;
   region?: string;
-  status: ApplicationStatus;
+  status?: ApplicationStatus | string;
   program_name?: string;
   ai_score?: number;
   reviewer_total_score?: number;
   recommendation?: string;
 }
 
+export type AiConfidence = 'HIGH' | 'MEDIUM' | 'LOW';
+
 export interface AiAssistResponse {
   answer: string;
   applications: ApplicationRef[];
-  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  raw_rows?: Record<string, unknown>[];
+  confidence: AiConfidence;
   sql_used?: string;
+  conversation_id: string;
+  message_id: string;
+  created_at: string;
+}
+
+export interface ChatSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export type ChatRole = 'user' | 'assistant';
+
+export interface ChatMessage {
+  id: string;
+  role: ChatRole;
+  content: string;
+  sql_used?: string | null;
+  applications?: ApplicationRef[] | null;
+  confidence?: AiConfidence | null;
+  created_at: string;
+}
+
+export interface ChatDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: ChatMessage[];
 }
 
 // Соответствует AnalyticsResponse из admin-service.

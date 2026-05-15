@@ -19,6 +19,7 @@ dependencies = [
     "python-dotenv==1.0.1",
     "slowapi==0.1.9",
     "sqlalchemy==2.0.29",
+    "sqlglot==26.0.1",
     "uvicorn==0.29.0",
 ]
 

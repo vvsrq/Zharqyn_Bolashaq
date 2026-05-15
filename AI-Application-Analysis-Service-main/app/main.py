@@ -20,12 +20,14 @@ from slowapi.util import get_remote_address
 
 from app.consumers.rmq_consumer import start_consumer
 from app.models.analysis import Base, AIAnalysisRecord
+from app.models import chat as _chat_models  # noqa: F401  — регистрирует таблицы чата в Base.metadata
 from app.schemas.analysis import AIAnalysisResponse
 from app.api.routes import router as career_router
 from app.api.admin_routes import router as admin_router
 from app.core.logger import setup_logger
 from app.core.rate_limit import limiter
 from app.services.faq_prompts import load_kb
+from app.services.safe_view import ensure_safe_view
 
 setup_logger()
 
@@ -37,6 +39,15 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.execute(text("CREATE SCHEMA IF NOT EXISTS ai_analysis"))
         await conn.run_sync(Base.metadata.create_all)
+
+    # 1b. Накатываем view applications_safe — единственное окно в данные для NL2SQL
+    try:
+        await ensure_safe_view(engine)
+    except Exception as e:
+        # Если зависимые таблицы ещё не созданы (первый запуск без миграций Java) — не падаем,
+        # но логируем, чтобы было видно. Manager assist в этом случае вернёт ошибку.
+        import logging
+        logging.getLogger(__name__).warning(f"applications_safe view init failed: {e}")
 
     # 2. Прогреваем FAQ knowledge base (читаем с диска, кладём в in-memory кэш)
     load_kb()

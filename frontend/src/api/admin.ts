@@ -6,6 +6,8 @@ import type {
   AiAssistResponse,
   Application,
   ApplicationStatus,
+  ChatDetail,
+  ChatSummary,
   StatusMessageResponse,
   AssignRoleRequest,
   PaginatedResponse,
@@ -41,8 +43,23 @@ export const adminApi = {
     return api.post<StatusMessageResponse>('/admin/users/role', data);
   },
 
-  aiAssist(query: string) {
-    return api.post<AiAssistResponse>('/admin/ai/assist', { query });
+  aiAssist(query: string, conversationId?: string) {
+    return api.post<AiAssistResponse>('/admin/ai/chat', {
+      query,
+      conversation_id: conversationId ?? null,
+    });
+  },
+
+  listChats() {
+    return api.get<ChatSummary[]>('/admin/ai/chats');
+  },
+
+  getChat(conversationId: string) {
+    return api.get<ChatDetail>(`/admin/ai/chats/${conversationId}`);
+  },
+
+  deleteChat(conversationId: string) {
+    return api.delete<void>(`/admin/ai/chats/${conversationId}`);
   },
 
   getAnalytics() {

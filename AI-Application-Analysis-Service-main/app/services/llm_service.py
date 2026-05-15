@@ -8,7 +8,7 @@ import google.generativeai as genai
 from app.core.config import settings
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.admin import ApplicationRef, ManagerAssistResponse
+from app.schemas.admin import ApplicationRef, ManagerAssistTurn
 from app.schemas.analysis import AIAnalysisLLMOutput
 from app.schemas.career import CareerTestResult, CareerTextResult, MotivationDraft
 from app.schemas.faq import FaqChatResponse
@@ -17,11 +17,11 @@ from app.services.career_prompts import (
     PROMPT_CHAT_SYSTEM, PROMPT_MOTIVATION_GENERATE
 )
 from app.services.faq_prompts import build_faq_prompt
-from app.services.manager_assist import (
-    TEMPLATES, TemplateValidationError, execute_template,
-)
 from app.services.manager_prompts import (
-    build_nl2sql_prompt, build_refusal_answer, build_summary_prompt,
+    build_refusal_answer, build_sql_prompt, build_summary_prompt,
+)
+from app.services.safe_sql import (
+    UnsafeSqlError, ValidatedSql, execute_safe_sql, validate_sql,
 )
 
 logger = logging.getLogger(__name__)
@@ -214,24 +214,25 @@ class AIService:
             raise
 
     async def manager_assist(
-        self, query: str, db: AsyncSession
-    ) -> ManagerAssistResponse:
+        self,
+        query: str,
+        db: AsyncSession,
+        history: list[dict] | None = None,
+    ) -> tuple[ManagerAssistTurn, str | None, str | None]:
         """
-        AI-помощник менеджера. Двухпроходная схема:
-        1) NL2SQL: Gemini выбирает один из whitelist-шаблонов и параметры.
-        2) Выполняем параметризованный SQL.
-        3) Summarisation: Gemini формулирует ответ на основе строк.
-        Если шаблон не выбран — возвращаем дружелюбный отказ с примерами.
+        Free-form NL → SQL → execute → summary. Возвращает (turn, generated_sql, rejected_reason).
+        history — список предыдущих сообщений [{role, content}], нужен для follow-up'ов.
+        Сам ничего не пишет в БД — это делает ChatService.
         """
-        # --- Шаг 1: NL2SQL ---
+        history = history or []
+
+        # --- Шаг 1: LLM пишет SQL ---
         try:
             model = self._get_model()
             response = await asyncio.to_thread(
                 model.generate_content,
-                build_nl2sql_prompt(query),
+                build_sql_prompt(query, history),
                 generation_config={
-                    # gemini-2.5-flash при низком лимите тратит токены
-                    # на скрытое рассуждение и обрезает JSON, поэтому 1024
                     "temperature": 0.0,
                     "candidate_count": 1,
                     "max_output_tokens": 1024,
@@ -241,93 +242,144 @@ class AIService:
             raw = self._extract_json_text(self._response_text(response) or "")
             decision = json.loads(raw) if raw else {}
         except Exception as e:
-            logger.error(f"Manager Assist NL2SQL error: {e}")
-            return ManagerAssistResponse(
-                answer="Не удалось обработать запрос. Попробуйте сформулировать иначе или обратитесь к администратору.",
-                applications=[],
-                sql_used=None,
-                confidence="LOW",
-            )
-
-        template_name = decision.get("template")
-        if not template_name or template_name not in TEMPLATES:
-            reason = decision.get("reason") or "Я не смог сопоставить запрос ни с одним из доступных шаблонов."
-            return ManagerAssistResponse(
-                answer=build_refusal_answer(reason),
-                applications=[],
-                sql_used=None,
-                confidence="LOW",
-            )
-
-        raw_params = decision.get("params") or {}
-
-        # --- Шаг 2: выполняем SQL ---
-        try:
-            rows, audit = await execute_template(db, template_name, raw_params)
-        except TemplateValidationError as e:
-            logger.warning(f"Manager Assist param validation failed: {e}")
-            return ManagerAssistResponse(
-                answer=build_refusal_answer(
-                    f"Не удалось извлечь корректные параметры из запроса ({e}). Попробуйте уточнить."
+            logger.error(f"Manager Assist NL→SQL error: {e}")
+            return (
+                ManagerAssistTurn(
+                    answer="Не удалось обработать запрос. Попробуйте переформулировать или сообщите администратору.",
+                    confidence="LOW",
                 ),
-                applications=[],
-                sql_used=f"template={template_name} params=INVALID({raw_params})",
-                confidence="LOW",
-            )
-        except Exception as e:
-            logger.error(f"Manager Assist SQL execution error: {e}")
-            return ManagerAssistResponse(
-                answer="Произошла ошибка при выполнении запроса к базе. Сообщите администратору.",
-                applications=[],
-                sql_used=f"template={template_name} params={raw_params}",
-                confidence="LOW",
+                None,
+                f"llm_error: {e}",
             )
 
-        # --- Шаг 3: summarisation ---
-        rows_dicts = [r.model_dump(mode="json") for r in rows]
+        if decision.get("decision") == "refuse":
+            reason = decision.get("reason") or "Запрос вне моих возможностей."
+            return (
+                ManagerAssistTurn(answer=build_refusal_answer(reason), confidence="LOW"),
+                None,
+                f"refused: {reason}",
+            )
+
+        raw_sql = (decision.get("sql") or "").strip()
+        if not raw_sql:
+            return (
+                ManagerAssistTurn(
+                    answer=build_refusal_answer("Я не смог построить запрос."),
+                    confidence="LOW",
+                ),
+                None,
+                "no_sql",
+            )
+
+        # --- Шаг 2: валидация SQL ---
+        try:
+            validated: ValidatedSql = validate_sql(raw_sql)
+        except UnsafeSqlError as e:
+            logger.warning(f"Manager Assist unsafe SQL: {e}\nSQL: {raw_sql}")
+            return (
+                ManagerAssistTurn(
+                    answer=build_refusal_answer(
+                        "Запрос не прошёл проверку безопасности — попробуйте сформулировать иначе."
+                    ),
+                    sql_used=raw_sql,
+                    confidence="LOW",
+                ),
+                raw_sql,
+                f"unsafe_sql: {e}",
+            )
+
+        # --- Шаг 3: выполнение ---
+        try:
+            rows = await execute_safe_sql(db, validated)
+        except Exception as e:
+            logger.error(f"Manager Assist SQL exec error: {e}")
+            return (
+                ManagerAssistTurn(
+                    answer="Произошла ошибка при выполнении запроса к базе. Сообщите администратору.",
+                    sql_used=validated.sql,
+                    confidence="LOW",
+                ),
+                validated.sql,
+                f"exec_error: {e}",
+            )
+
+        applications = self._extract_application_refs(rows)
+
+        # --- Шаг 4: summary LLM ---
         try:
             summary_response = await asyncio.to_thread(
                 model.generate_content,
-                build_summary_prompt(query, template_name, raw_params, rows_dicts),
+                build_summary_prompt(query, validated.sql, rows, history),
                 generation_config={
                     "temperature": 0.3,
                     "candidate_count": 1,
                     "max_output_tokens": 600,
                 },
             )
-            answer = self._response_text(summary_response).strip()
+            answer = (self._response_text(summary_response) or "").strip()
             if not answer:
                 answer = self._fallback_summary(rows)
         except Exception as e:
-            logger.warning(f"Manager Assist summarisation failed, using fallback: {e}")
+            logger.warning(f"Manager Assist summary failed, using fallback: {e}")
             answer = self._fallback_summary(rows)
 
         confidence = "HIGH" if rows else "MEDIUM"
-        return ManagerAssistResponse(
-            answer=answer,
-            applications=rows,
-            sql_used=audit,
-            confidence=confidence,
+        return (
+            ManagerAssistTurn(
+                answer=answer,
+                applications=applications,
+                raw_rows=rows,
+                sql_used=validated.sql,
+                confidence=confidence,
+            ),
+            validated.sql,
+            None,
         )
 
     @staticmethod
-    def _fallback_summary(rows: list[ApplicationRef]) -> str:
+    def _extract_application_refs(rows: list[dict]) -> list[ApplicationRef]:
+        """
+        Если SQL вернул колонки уровня заявки — собираем кликабельные карточки.
+        Для агрегатов (group by region) application_id отсутствует — отдадим пусто,
+        а UI покажет таблицу из raw_rows.
+        """
+        refs: list[ApplicationRef] = []
+        for row in rows:
+            if "application_id" not in row or row.get("application_id") is None:
+                continue
+            try:
+                refs.append(
+                    ApplicationRef(
+                        application_id=row.get("application_id"),
+                        applicant_name=row.get("applicant_name"),
+                        region=row.get("region"),
+                        status=row.get("status"),
+                        program_name=row.get("program_name"),
+                        ai_score=row.get("ai_score"),
+                        reviewer_total_score=row.get("reviewer_total_score"),
+                        recommendation=row.get("recommendation"),
+                    )
+                )
+            except Exception:
+                # Если строка по структуре не похожа — просто скипаем, raw_rows достаточно.
+                continue
+        return refs
+
+    @staticmethod
+    def _fallback_summary(rows: list[dict]) -> str:
         if not rows:
             return "По вашему запросу заявок не найдено."
         head = rows[:5]
         bullets = []
         for r in head:
-            bits = [r.applicant_name or "—"]
-            if r.region:
-                bits.append(f"регион: {r.region}")
-            score = r.reviewer_total_score if r.reviewer_total_score is not None else r.ai_score
-            if score is not None:
-                bits.append(f"скор: {score}")
-            if r.recommendation:
-                bits.append(f"рек: {r.recommendation}")
-            bullets.append(" — ".join(bits))
+            name = r.get("applicant_name") or r.get("region") or r.get("status") or "—"
+            extras = []
+            for key in ("region", "status", "ai_score", "reviewer_total_score", "ent_score", "gpa", "recommendation"):
+                if key in r and r[key] is not None and key != "applicant_name":
+                    extras.append(f"{key}: {r[key]}")
+            bullets.append(" — ".join([str(name)] + extras[:3]))
         more = f"\n…ещё {len(rows) - len(head)} результатов." if len(rows) > len(head) else ""
-        return f"Найдено заявок: {len(rows)}.\n" + "\n".join(f"• {b}" for b in bullets) + more
+        return f"Найдено: {len(rows)}.\n" + "\n".join(f"• {b}" for b in bullets) + more
 
     async def faq_chat(self, history: list[dict], new_message: str) -> FaqChatResponse:
         """
