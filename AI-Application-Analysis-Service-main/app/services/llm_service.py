@@ -167,9 +167,29 @@ class AIService:
                 generation_config={"temperature": 0.3, "response_mime_type": "application/json"}
             )
             raw_text = self._response_text(response)
-            return CareerTestResult.model_validate_json(self._extract_json_text(raw_text))
+            
+            # Проверяем, что ответ от Gemini не пустой
+            if not raw_text or not raw_text.strip():
+                logger.error(f"Gemini returned empty response for career test")
+                raise ValueError("Gemini API returned empty response")
+            
+            # Извлекаем JSON
+            extracted = self._extract_json_text(raw_text)
+            if not extracted or not extracted.strip():
+                logger.error(f"Failed to extract JSON from Gemini response: {raw_text}")
+                raise ValueError("Failed to extract JSON from response")
+            
+            # Парсим и валидируем
+            logger.debug(f"Extracted JSON: {extracted[:200]}")
+            result = CareerTestResult.model_validate_json(extracted)
+            logger.info(f"Career test analysis successful: {len(result.directions)} directions returned")
+            return result
+            
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON decode error for career test: {str(e)}")
+            raise ValueError(f"Invalid JSON from AI service: {str(e)}")
         except Exception as e:
-            logger.error(f"Career Test AI Error: {str(e)}")
+            logger.error(f"Career Test AI Error: {type(e).__name__}: {str(e)}", exc_info=True)
             raise
 
     async def analyze_career_text(self, text: str) -> CareerTextResult:
