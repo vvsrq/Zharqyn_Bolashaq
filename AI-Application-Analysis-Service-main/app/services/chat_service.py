@@ -140,17 +140,22 @@ class ChatService:
         )
         db.add(assistant_msg)
 
-        # 6) audit-лог
+        # 6) audit-лог. Длинные сообщения от LLM/драйвера обрезаем — у нас audit, не trace.
+        def _clip(s: str | None, n: int = 4000) -> str | None:
+            if s is None:
+                return None
+            return s if len(s) <= n else s[: n - 1] + "…"
+
         db.add(
             ManagerAssistAudit(
                 user_id=user_id,
                 conversation_id=conv.id,
-                query=query,
-                generated_sql=generated_sql,
-                rejected_reason=rejected_reason,
+                query=_clip(query, 8000) or query,
+                generated_sql=_clip(generated_sql, 8000),
+                rejected_reason=_clip(rejected_reason),
                 executed=generated_sql is not None and rejected_reason is None,
                 row_count=len(turn.raw_rows) if turn.raw_rows else 0,
-                error=rejected_reason if rejected_reason and rejected_reason.startswith("exec_error") else None,
+                error=_clip(rejected_reason) if rejected_reason and rejected_reason.startswith("exec_error") else None,
             )
         )
 

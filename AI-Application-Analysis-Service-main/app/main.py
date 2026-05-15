@@ -39,6 +39,11 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.execute(text("CREATE SCHEMA IF NOT EXISTS ai_analysis"))
         await conn.run_sync(Base.metadata.create_all)
+        # Лёгкие idempotent-миграции для уже существующих таблиц (create_all не ALTER'ит).
+        await conn.execute(text(
+            "ALTER TABLE ai_analysis.manager_assist_audit "
+            "ALTER COLUMN rejected_reason TYPE TEXT"
+        ))
 
     # 1b. Накатываем view applications_safe — единственное окно в данные для NL2SQL
     try:

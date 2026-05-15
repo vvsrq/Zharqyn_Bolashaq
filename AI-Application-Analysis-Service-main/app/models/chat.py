@@ -68,7 +68,7 @@ class ManagerAssistAudit(Base):
     conversation_id = Column(UUID(as_uuid=True), nullable=True, index=True)
     query = Column(Text, nullable=False)
     generated_sql = Column(Text, nullable=True)
-    rejected_reason = Column(String(255), nullable=True)
+    rejected_reason = Column(Text, nullable=True)
     executed = Column(Boolean, nullable=False, default=False)
     row_count = Column(Integer, nullable=True)
     error = Column(Text, nullable=True)
