@@ -281,16 +281,28 @@ public class ReviewService {
         assessment.setAiOverrideNote(normalize(request.aiOverrideNote()));
         assessment.setTotalScore(totalScore);
         assessment.setAiScore(aiScore);
-        assessment.getScores().clear();
 
-        for (ReviewAssessmentRequest.CriterionScoreInput scoreInput : request.scores()) {
-            assessment.getScores().add(ReviewScore.builder()
-                    .assessment(assessment)
-                    .criterionCode(scoreInput.criterionCode())
-                    .score(scoreInput.score())
-                    .note(normalize(scoreInput.note()))
-                    .build());
+        java.util.Map<CriterionCode, ReviewScore> existingByCode = new java.util.EnumMap<>(CriterionCode.class);
+        for (ReviewScore existing : assessment.getScores()) {
+            existingByCode.put(existing.getCriterionCode(), existing);
         }
+        java.util.Set<CriterionCode> incomingCodes = EnumSet.noneOf(CriterionCode.class);
+        for (ReviewAssessmentRequest.CriterionScoreInput scoreInput : request.scores()) {
+            incomingCodes.add(scoreInput.criterionCode());
+            ReviewScore existing = existingByCode.get(scoreInput.criterionCode());
+            if (existing != null) {
+                existing.setScore(scoreInput.score());
+                existing.setNote(normalize(scoreInput.note()));
+            } else {
+                assessment.getScores().add(ReviewScore.builder()
+                        .assessment(assessment)
+                        .criterionCode(scoreInput.criterionCode())
+                        .score(scoreInput.score())
+                        .note(normalize(scoreInput.note()))
+                        .build());
+            }
+        }
+        assessment.getScores().removeIf(score -> !incomingCodes.contains(score.getCriterionCode()));
 
         ReviewAssessment savedAssessment = reviewAssessmentRepository.save(assessment);
 
