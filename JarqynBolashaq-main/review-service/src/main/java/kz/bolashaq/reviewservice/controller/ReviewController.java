@@ -59,6 +59,16 @@ public class ReviewController {
         return ResponseEntity.ok(reviewService.getWorkspace(applicationId, extractUserId(auth), isAdmin(auth)));
     }
 
+    @PostMapping("/applications/{applicationId}/ai-analysis/refresh")
+    public ResponseEntity<ReviewWorkspaceResponse> refreshAiAnalysis(
+            @PathVariable UUID applicationId,
+            Authentication auth
+    ) {
+        return ResponseEntity.ok(
+                reviewService.refreshAiAnalysis(applicationId, extractUserId(auth), isAdmin(auth))
+        );
+    }
+
     @PostMapping("/applications/{applicationId}/assign")
     public ResponseEntity<ReviewAssignmentResponse> assignReviewer(
             @PathVariable UUID applicationId,

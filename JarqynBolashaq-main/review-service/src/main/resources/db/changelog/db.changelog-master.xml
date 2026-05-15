@@ -9,5 +9,6 @@
     <include file="db/changelog/changes/v2_add_document_verification_fields.sql"/>
     <include file="db/changelog/changes/v3_add_document_achievement_link.sql"/>
     <include file="db/changelog/changes/v4_review_criteria.sql"/>
+    <include file="db/changelog/changes/v5_ai_analysis_snapshot.sql"/>
 
 </databaseChangeLog>

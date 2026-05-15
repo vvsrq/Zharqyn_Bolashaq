@@ -19,6 +19,12 @@ export const reviewApi = {
     return api.get<ReviewWorkspace>(`/reviews/applications/${applicationId}`);
   },
 
+  refreshAiAnalysis(applicationId: string) {
+    return api.post<ReviewWorkspace>(
+      `/reviews/applications/${applicationId}/ai-analysis/refresh`
+    );
+  },
+
   assignReviewer(applicationId: string, data: AssignReviewerPayload) {
     return api.post<ReviewAssignmentDetail>(`/reviews/applications/${applicationId}/assign`, data);
   },

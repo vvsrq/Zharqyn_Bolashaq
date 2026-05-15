@@ -21,7 +21,8 @@ export function ReviewerWorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const [workspace, setWorkspace] = useState<ReviewWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
-  
+  const [refreshingAi, setRefreshingAi] = useState(false);
+
   const [scores, setScores] = useState<Record<string, number>>({ ENT_SCORE: 0, GPA: 0, ACHIEVEMENTS: 0, MOTIVATION: 0, SOCIAL_STATUS: 0 });
   const [recommendation, setRecommendation] = useState<ReviewRecommendation>('REQUEST_DOCUMENTS');
   const [justification, setJustification] = useState('');
@@ -52,6 +53,20 @@ export function ReviewerWorkspacePage() {
 
   const handleScoreChange = (code: string, val: number) => {
     setScores(prev => ({ ...prev,[code]: val }));
+  };
+
+  const handleRefreshAi = async () => {
+    if (!id || refreshingAi) return;
+    setRefreshingAi(true);
+    try {
+      const { data } = await reviewApi.refreshAiAnalysis(id);
+      setWorkspace(data);
+      toast.success('AI-анализ обновлён');
+    } catch {
+      toast.error('Не удалось обновить AI-анализ');
+    } finally {
+      setRefreshingAi(false);
+    }
   };
 
   const handleVerifyDocument = async (docId: string, status: 'APPROVED' | 'REJECTED', comment?: string) => {
@@ -177,7 +192,11 @@ export function ReviewerWorkspacePage() {
 
         {/* КОЛОНКА 3: AI ASSISTANT */}
         <div className="lg:col-span-4">
-          <AiAnalysisCard aiAnalysis={workspace.aiAnalysis} />
+          <AiAnalysisCard
+            aiAnalysis={workspace.aiAnalysis}
+            onRefresh={handleRefreshAi}
+            refreshing={refreshingAi}
+          />
         </div>
 
       </div>

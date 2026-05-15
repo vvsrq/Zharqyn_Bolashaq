@@ -23,7 +23,7 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final ReviewAssignmentRepository reviewAssignmentRepository;
     private final ReviewAssessmentRepository reviewAssessmentRepository;
-    private final AiAnalysisClient aiAnalysisClient;
+    private final AiAnalysisSnapshotService aiAnalysisSnapshotService;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final ReviewSlaScheduler reviewSlaScheduler;
 
@@ -139,11 +139,22 @@ public class ReviewService {
         String reviewerEmail = assignment == null
                 ? null
                 : userRepository.findById(assignment.getReviewerId()).map(User::getEmail).orElse(null);
-        ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis = aiAnalysisClient.getAnalysis(applicationId);
+        // Снапшот сохранён локально. Если его ещё нет — один раз сходим в AI-сервис
+        // и закэшируем; все следующие открытия workspace будут читать из БД.
+        ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis =
+                aiAnalysisSnapshotService.getOrAutoFetch(applicationId);
 
         announceAiAnalysisIfReady(applicationId, assignment, aiAnalysis, currentUserId);
 
         return ReviewWorkspaceResponse.from(application, documents, assignment, reviewerEmail, assessment, aiAnalysis);
+    }
+
+    @Transactional
+    public ReviewWorkspaceResponse refreshAiAnalysis(UUID applicationId, UUID currentUserId, boolean isAdmin) {
+        ReviewAssignment assignment = reviewAssignmentRepository.findByApplicationId(applicationId).orElse(null);
+        ensureWorkspaceAccess(applicationId, currentUserId, isAdmin, assignment);
+        aiAnalysisSnapshotService.refresh(applicationId);
+        return getWorkspace(applicationId, currentUserId, isAdmin);
     }
 
     private void announceAiAnalysisIfReady(
@@ -432,11 +443,10 @@ public class ReviewService {
     }
 
     private Integer fetchAiScoreSnapshot(UUID applicationId) {
-        ReviewWorkspaceResponse.AiAnalysisDetail aiAnalysis = aiAnalysisClient.getAnalysis(applicationId);
-        if (aiAnalysis == null || aiAnalysis.analysisData() == null) {
-            return null;
-        }
-        return aiAnalysis.analysisData().score();
+        // Читаем из локального снапшота — никаких HTTP в AI-сервис.
+        // Если reviewer ещё ни разу не открывал заявку (снапшота нет), score останется null —
+        // это нормально, он подтянется при следующем открытии workspace.
+        return aiAnalysisSnapshotService.scoreFor(applicationId);
     }
 
     private void ensureCanApprove(UUID applicationId) {

@@ -1,15 +1,18 @@
 import type { AiAnalysisDetail } from '@/types';
-import { AlertTriangle, BrainCircuit, CheckCircle2, Target } from 'lucide-react';
+import { AlertTriangle, BrainCircuit, CheckCircle2, RefreshCw, Sparkles, Target } from 'lucide-react';
 import { AI_TIER_COLORS, cn } from '@/utils/helpers';
 
 interface AiAnalysisCardProps {
   aiAnalysis?: AiAnalysisDetail | null;
   compact?: boolean;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
-export function AiAnalysisCard({ aiAnalysis, compact = false }: AiAnalysisCardProps) {
+export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refreshing = false }: AiAnalysisCardProps) {
   const analysisData = aiAnalysis?.analysisData;
   const isReady = aiAnalysis?.status === 'SUCCESS' && analysisData;
+  const hasSnapshot = Boolean(aiAnalysis);
 
   const scrollToAnchor = (flag: string) => {
     const lower = flag.toLowerCase();
@@ -34,13 +37,55 @@ export function AiAnalysisCard({ aiAnalysis, compact = false }: AiAnalysisCardPr
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700">
           <BrainCircuit className="h-5 w-5 text-white" />
         </div>
-        <div>
+        <div className="flex-1">
           <h3 className="font-display text-lg text-surface-900">AI Assistant</h3>
           <p className="text-xs text-surface-500">Advisory Score (Не является решением)</p>
         </div>
+        {onRefresh && hasSnapshot && (
+          <button
+            onClick={onRefresh}
+            disabled={refreshing}
+            title="Запросить свежий AI-анализ"
+            className="rounded-lg border border-surface-200 bg-white p-2 text-surface-500 transition-colors hover:border-brand-300 hover:text-brand-600 disabled:opacity-50"
+          >
+            <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+          </button>
+        )}
       </div>
 
-      {!isReady && <p className="text-sm text-surface-500">Ожидание результатов AI...</p>}
+      {!hasSnapshot && (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-brand-200 bg-brand-50/40 p-5 text-center">
+          <Sparkles className="h-8 w-8 text-brand-400" />
+          <p className="text-sm text-surface-600">AI-анализ ещё не загружен.</p>
+          {onRefresh && (
+            <button
+              onClick={onRefresh}
+              disabled={refreshing}
+              className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+            >
+              {refreshing ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  Запрашиваю...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Загрузить AI-анализ
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      )}
+
+      {hasSnapshot && !isReady && (
+        <p className="text-sm text-surface-500">
+          {aiAnalysis?.status === 'PROCESSING'
+            ? 'AI ещё обрабатывает заявку. Попробуйте обновить через минуту.'
+            : aiAnalysis?.errorMessage || 'AI-анализ временно недоступен.'}
+        </p>
+      )}
 
       {isReady && analysisData && (
         <div className="space-y-5">
