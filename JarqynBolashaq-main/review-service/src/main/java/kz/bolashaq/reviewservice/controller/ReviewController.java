@@ -66,7 +66,7 @@ public class ReviewController {
             Authentication auth
     ) {
         return ResponseEntity.ok(
-                reviewService.assignReviewer(applicationId, extractUserId(auth), request.reviewerEmail())
+                reviewService.assignReviewer(applicationId, extractUserId(auth), isAdmin(auth), request.reviewerEmail())
         );
     }
 

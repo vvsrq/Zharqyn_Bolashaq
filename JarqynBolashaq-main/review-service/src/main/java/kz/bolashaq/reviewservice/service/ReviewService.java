@@ -205,7 +205,7 @@ public class ReviewService {
     }
 
     @Transactional
-    public ReviewAssignmentResponse assignReviewer(UUID applicationId, UUID adminId, String reviewerEmail) {
+    public ReviewAssignmentResponse assignReviewer(UUID applicationId, UUID adminId, boolean isAdmin, String reviewerEmail) {
         Application application = findApplicationDetailed(applicationId);
         ensureAssignable(application);
 
@@ -218,13 +218,20 @@ public class ReviewService {
 
         boolean hasReviewerRole = reviewer.getRoles().stream()
                 .anyMatch(role -> "ROLE_REVIEWER".equals(role.getName()));
-        if (!hasReviewerRole) {
+        boolean adminAssigningSelf = isAdmin && reviewer.getId().equals(adminId);
+        if (!hasReviewerRole && !adminAssigningSelf) {
             throw new RuntimeException("Пользователь не имеет роль ROLE_REVIEWER");
         }
 
         ReviewAssessment existingAssessment = reviewAssessmentRepository.findByApplicationId(applicationId).orElse(null);
-        if (existingAssessment != null && !existingAssessment.getReviewerId().equals(reviewer.getId())) {
+        if (existingAssessment != null
+                && !existingAssessment.getReviewerId().equals(reviewer.getId())
+                && !isAdmin) {
             throw new RuntimeException("Нельзя переназначить reviewer после сохранения assessment");
+        }
+        if (existingAssessment != null && !existingAssessment.getReviewerId().equals(reviewer.getId())) {
+            existingAssessment.setReviewerId(reviewer.getId());
+            reviewAssessmentRepository.save(existingAssessment);
         }
 
         ReviewAssignment assignment = reviewAssignmentRepository.findByApplicationId(applicationId)
