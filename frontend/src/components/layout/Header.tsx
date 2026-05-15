@@ -5,7 +5,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/helpers';
 import { GraduationCap, Menu, X, LogOut, User, LayoutDashboard, Search } from 'lucide-react';
-import { getHomeRoute, hasRole } from '@/utils/auth';
+import { hasRole } from '@/utils/auth';
 import { ManagerAiAssistant } from '../admin/ManagerAiAssistant';
 
 export function Header() {
@@ -18,7 +18,6 @@ export function Header() {
   const isAdmin = hasRole(user, 'ADMIN');
   const isReviewer = hasRole(user, 'REVIEWER') || isAdmin;
   const isManager = isAdmin || isReviewer; // <-- Добавили флаг менеджера
-  const homeRoute = getHomeRoute(user);
 
   useEffect(() => {
     if (isAuthenticated && !user) {
@@ -141,7 +140,7 @@ export function Header() {
                 </Link>
               )}
               <Link
-                to={homeRoute}
+                to="/profile"
                 className={cn(
                   'flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
                   isLanding

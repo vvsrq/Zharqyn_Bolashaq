@@ -23,6 +23,7 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { DashboardPage } from '@/pages/applicant/DashboardPage';
 import { ApplicationWizardPage } from '@/pages/applicant/ApplicationWizardPage';
 import { ApplicationDetailPage } from '@/pages/applicant/ApplicationDetailPage';
+import { ProfilePage } from '@/pages/ProfilePage';
 
 // Admin pages
 import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
@@ -73,6 +74,7 @@ const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [
           { path: '/dashboard', element: <DashboardPage /> },
+          { path: '/profile', element: <ProfilePage /> },
           { path: '/application/:id/edit', element: <ApplicationWizardPage /> },
           { path: '/application/:id', element: <ApplicationDetailPage /> },
 
