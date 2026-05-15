@@ -117,6 +117,7 @@ public class ApplicationService {
         }
 
         preferenceRepository.deleteByApplicationId(id);
+        preferenceRepository.flush();
 
         List<Preference> preferences = req.getPreferences().stream()
                 .map(item -> Preference.builder()
