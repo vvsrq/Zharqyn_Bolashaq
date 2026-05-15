@@ -2,6 +2,7 @@ package kz.bolashaq.reviewservice.service;
 
 import kz.bolashaq.reviewservice.dto.*;
 import kz.bolashaq.reviewservice.entity.*;
+import kz.bolashaq.reviewservice.exception.BusinessException;
 import kz.bolashaq.reviewservice.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -210,24 +211,24 @@ public class ReviewService {
         ensureAssignable(application);
 
         User reviewer = userRepository.findByEmail(reviewerEmail)
-                .orElseThrow(() -> new RuntimeException("Reviewer не найден: " + reviewerEmail));
+                .orElseThrow(() -> new BusinessException("Reviewer не найден: " + reviewerEmail));
 
         if (Boolean.FALSE.equals(reviewer.getIsActive())) {
-            throw new RuntimeException("Reviewer не активирован");
+            throw new BusinessException("Reviewer не активирован");
         }
 
         boolean hasReviewerRole = reviewer.getRoles().stream()
                 .anyMatch(role -> "ROLE_REVIEWER".equals(role.getName()));
         boolean adminAssigningSelf = isAdmin && reviewer.getId().equals(adminId);
         if (!hasReviewerRole && !adminAssigningSelf) {
-            throw new RuntimeException("Пользователь не имеет роль ROLE_REVIEWER");
+            throw new BusinessException("Пользователь не имеет роль ROLE_REVIEWER");
         }
 
         ReviewAssessment existingAssessment = reviewAssessmentRepository.findByApplicationId(applicationId).orElse(null);
         if (existingAssessment != null
                 && !existingAssessment.getReviewerId().equals(reviewer.getId())
                 && !isAdmin) {
-            throw new RuntimeException("Нельзя переназначить reviewer после сохранения assessment");
+            throw new BusinessException("Нельзя переназначить reviewer после сохранения assessment");
         }
         if (existingAssessment != null && !existingAssessment.getReviewerId().equals(reviewer.getId())) {
             existingAssessment.setReviewerId(reviewer.getId());
@@ -262,7 +263,7 @@ public class ReviewService {
         ensureAssessmentAllowed(application);
 
         ReviewAssignment assignment = reviewAssignmentRepository.findByApplicationId(applicationId)
-                .orElseThrow(() -> new RuntimeException("Сначала назначьте reviewer на заявку"));
+                .orElseThrow(() -> new BusinessException("Сначала назначьте reviewer на заявку"));
 
         ensureWorkspaceAccess(applicationId, currentUserId, isAdmin, assignment);
         validateJustification(request.justification());
@@ -324,14 +325,14 @@ public class ReviewService {
     @Transactional
     public void publishRecommendation(UUID applicationId, UUID currentUserId, boolean isAdmin) {
         ReviewAssignment assignment = reviewAssignmentRepository.findByApplicationId(applicationId)
-                .orElseThrow(() -> new RuntimeException("Сначала назначьте reviewer на заявку"));
+                .orElseThrow(() -> new BusinessException("Сначала назначьте reviewer на заявку"));
         ensureWorkspaceAccess(applicationId, currentUserId, isAdmin, assignment);
 
         ReviewAssessment assessment = reviewAssessmentRepository.findByApplicationId(applicationId)
-                .orElseThrow(() -> new RuntimeException("Сначала сохраните assessment"));
+                .orElseThrow(() -> new BusinessException("Сначала сохраните assessment"));
 
         if (assessment.getRecommendation() == null) {
-            throw new RuntimeException("Recommendation не выставлен в assessment");
+            throw new BusinessException("Recommendation не выставлен в assessment");
         }
 
         Integer total = assessment.getTotalScore();
@@ -355,7 +356,7 @@ public class ReviewService {
 
     private Application findApplicationDetailed(UUID applicationId) {
         return applicationRepository.findDetailedById(applicationId)
-                .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + applicationId));
+                .orElseThrow(() -> new BusinessException("Заявка не найдена: " + applicationId));
     }
 
     private void ensureWorkspaceAccess(
@@ -368,39 +369,39 @@ public class ReviewService {
             return;
         }
         if (assignment == null || !assignment.getReviewerId().equals(currentUserId)) {
-            throw new RuntimeException("Нет доступа к review workspace для заявки: " + applicationId);
+            throw new BusinessException("Нет доступа к review workspace для заявки: " + applicationId);
         }
     }
 
     private void ensureAssignable(Application application) {
         if (application.getStatus() == ApplicationStatus.DRAFT) {
-            throw new RuntimeException("Нельзя назначить reviewer на черновик");
+            throw new BusinessException("Нельзя назначить reviewer на черновик");
         }
         if (application.getStatus() == ApplicationStatus.APPROVED
                 || application.getStatus() == ApplicationStatus.REJECTED) {
-            throw new RuntimeException("Заявка уже финализирована");
+            throw new BusinessException("Заявка уже финализирована");
         }
     }
 
     private void ensureAssessmentAllowed(Application application) {
         if (application.getStatus() == ApplicationStatus.DRAFT) {
-            throw new RuntimeException("Черновик нельзя отправить на review");
+            throw new BusinessException("Черновик нельзя отправить на review");
         }
         if (application.getStatus() == ApplicationStatus.APPROVED
                 || application.getStatus() == ApplicationStatus.REJECTED) {
-            throw new RuntimeException("Финализированную заявку нельзя редактировать в review");
+            throw new BusinessException("Финализированную заявку нельзя редактировать в review");
         }
     }
 
     private void validateJustification(String justification) {
         if (justification == null || justification.trim().isEmpty()) {
-            throw new RuntimeException("Justification обязателен");
+            throw new BusinessException("Justification обязателен");
         }
     }
 
     private void validateScores(List<ReviewAssessmentRequest.CriterionScoreInput> scores) {
         if (scores.size() != CriterionCode.values().length) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Нужно ровно " + CriterionCode.values().length + " критериев, передано: " + scores.size()
             );
         }
@@ -409,11 +410,11 @@ public class ReviewService {
         for (ReviewAssessmentRequest.CriterionScoreInput input : scores) {
             CriterionCode code = input.criterionCode();
             if (!seen.add(code)) {
-                throw new RuntimeException("Критерий дублируется: " + code);
+                throw new BusinessException("Критерий дублируется: " + code);
             }
             int score = input.score() == null ? -1 : input.score();
             if (score < 0 || score > code.getMaxScore()) {
-                throw new RuntimeException(
+                throw new BusinessException(
                         "Оценка для " + code + " должна быть в диапазоне 0.." + code.getMaxScore() + ", получено " + score
                 );
             }
@@ -422,7 +423,7 @@ public class ReviewService {
         if (!seen.equals(EnumSet.allOf(CriterionCode.class))) {
             EnumSet<CriterionCode> missing = EnumSet.allOf(CriterionCode.class);
             missing.removeAll(seen);
-            throw new RuntimeException("Не хватает критериев: " + missing);
+            throw new BusinessException("Не хватает критериев: " + missing);
         }
     }
 
@@ -442,7 +443,7 @@ public class ReviewService {
         List<Document> documents = documentRepository.findByApplicationIdOrderByUploadedAtDesc(applicationId);
         ReviewWorkspaceResponse.DocumentSummary summary = ReviewWorkspaceResponse.DocumentSummary.from(documents);
         if (!summary.canApprove()) {
-            throw new RuntimeException("Не все обязательные документы проверены");
+            throw new BusinessException("Не все обязательные документы проверены");
         }
     }
 
@@ -455,7 +456,7 @@ public class ReviewService {
         }
         String note = aiOverrideNote == null ? "" : aiOverrideNote.trim();
         if (note.length() < 20) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Расхождение с AI больше 20 баллов (" + totalScore + " vs " + aiScore +
                             "). Опишите причину в aiOverrideNote (минимум 20 символов)."
             );

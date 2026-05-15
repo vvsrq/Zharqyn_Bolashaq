@@ -3,6 +3,7 @@ package kz.bolashaq.adminservice.service;
 import jakarta.persistence.criteria.JoinType;
 import kz.bolashaq.adminservice.dto.*;
 import kz.bolashaq.adminservice.entity.*;
+import kz.bolashaq.adminservice.exception.BusinessException;
 import kz.bolashaq.adminservice.repository.AdminApplicationRepository;
 import kz.bolashaq.adminservice.repository.AdminRoleRepository;
 import kz.bolashaq.adminservice.repository.AdminUserRepository;
@@ -53,14 +54,14 @@ public class AdminService {
     @Transactional(readOnly = true)
     public AdminApplicationDetailResponse getApplicationById(UUID id) {
         Application app = applicationRepository.findDetailedById(id)
-                .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + id));
+                .orElseThrow(() -> new BusinessException("Заявка не найдена: " + id));
         return AdminApplicationDetailResponse.from(app);
     }
 
     @Transactional
     public void updateStatus(UUID id, ApplicationStatus newStatus, UUID adminId) {
         Application app = applicationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + id));
+                .orElseThrow(() -> new BusinessException("Заявка не найдена: " + id));
         ApplicationStatus prev = app.getStatus();
         log.info("Смена статуса заявки {}: {} → {}", id, prev, newStatus);
         app.setStatus(newStatus);
@@ -79,7 +80,7 @@ public class AdminService {
     @Transactional
     public void addComment(UUID id, String comment, UUID adminId) {
         Application app = applicationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Заявка не найдена: " + id));
+                .orElseThrow(() -> new BusinessException("Заявка не найдена: " + id));
         log.info("Добавление комментария к заявке {}", id);
         app.setComment(comment);
         applicationRepository.save(app);
@@ -97,12 +98,12 @@ public class AdminService {
     @Transactional
     public void assignRole(String email, String roleName) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Пользователь не найден: " + email));
+                .orElseThrow(() -> new BusinessException("Пользователь не найден: " + email));
         Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new RuntimeException("Роль не найдена: " + roleName));
+                .orElseThrow(() -> new BusinessException("Роль не найдена: " + roleName));
 
         if (user.getRoles().stream().anyMatch(r -> r.getName().equals(roleName))) {
-            throw new RuntimeException("Пользователь уже имеет роль: " + roleName);
+            throw new BusinessException("Пользователь уже имеет роль: " + roleName);
         }
 
         user.getRoles().add(role);

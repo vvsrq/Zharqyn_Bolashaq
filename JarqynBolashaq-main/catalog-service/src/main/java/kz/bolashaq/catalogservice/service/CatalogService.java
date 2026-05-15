@@ -6,6 +6,7 @@ import kz.bolashaq.catalogservice.dto.ProgramResponse;
 import kz.bolashaq.catalogservice.dto.UniversityResponse;
 import kz.bolashaq.catalogservice.entity.Program;
 import kz.bolashaq.catalogservice.entity.University;
+import kz.bolashaq.catalogservice.exception.BusinessException;
 import kz.bolashaq.catalogservice.repository.ProgramRepository;
 import kz.bolashaq.catalogservice.repository.UniversityRepository;
 import kz.bolashaq.catalogservice.spec.ProgramSpecification;
@@ -46,7 +47,7 @@ public class CatalogService {
 
     public ProgramResponse getProgramById(String id) {
         Program program = programRepository.findByIdWithUniversity(UUID.fromString(id))
-                .orElseThrow(() -> new RuntimeException("Программа не найдена: " + id));
+                .orElseThrow(() -> new BusinessException("Программа не найдена: " + id));
         return toResponse(program);
     }
 

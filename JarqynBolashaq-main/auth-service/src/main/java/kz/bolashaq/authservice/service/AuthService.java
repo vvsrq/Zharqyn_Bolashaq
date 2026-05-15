@@ -8,6 +8,7 @@ import kz.bolashaq.authservice.dto.kafka.NotificationType;
 import kz.bolashaq.authservice.entity.AuthProvider;
 import kz.bolashaq.authservice.entity.Role;
 import kz.bolashaq.authservice.entity.User;
+import kz.bolashaq.authservice.exception.BusinessException;
 import kz.bolashaq.authservice.repository.RoleRepository;
 import kz.bolashaq.authservice.repository.UserRepository;
 import kz.bolashaq.authservice.security.JwtService;
@@ -52,14 +53,14 @@ public class AuthService {
 
         if (Boolean.TRUE.equals(redisTemplate.hasKey(REDIS_OTP_COOLDOWN_PREFIX + request.email()))) {
             log.warn("Блокировка спам-регистрации для: {}", request.email());
-            throw new RuntimeException("Письмо уже отправлено. Подождите 1 минуту перед повторной попыткой.");
+            throw new BusinessException("Письмо уже отправлено. Подождите 1 минуту перед повторной попыткой.");
         }
 
         if (userRepository.existsByEmail(request.email())) {
-            throw new RuntimeException("Email уже зарегистрирован!");
+            throw new BusinessException("Email уже зарегистрирован!");
         }
         if (userRepository.existsByIin(request.iin())) {
-            throw new RuntimeException("Пользователь с таким ИИН уже существует!");
+            throw new BusinessException("Пользователь с таким ИИН уже существует!");
         }
 
         String otpCode = String.format("%06d", new SecureRandom().nextInt(1000000));
@@ -82,7 +83,7 @@ public class AuthService {
             redisTemplate.opsForValue().set(REDIS_OTP_COOLDOWN_PREFIX + request.email(), "lock", 1, TimeUnit.MINUTES);
         } catch (JsonProcessingException e) {
             log.error("Ошибка сериализации пользователя для Redis", e);
-            throw new RuntimeException("Внутренняя ошибка сервера при регистрации");
+            throw new BusinessException("Внутренняя ошибка сервера при регистрации");
         }
 
         NotificationEvent event = new NotificationEvent(request.email(), otpCode, NotificationType.REGISTRATION);
@@ -99,7 +100,7 @@ public class AuthService {
         String json = redisTemplate.opsForValue().get(key);
 
         if (json == null) {
-            throw new RuntimeException("Код истек (прошло больше 5 минут) или не был запрошен");
+            throw new BusinessException("Код истек (прошло больше 5 минут) или не был запрошен");
         }
 
         try {
@@ -112,18 +113,18 @@ public class AuthService {
                     redisTemplate.delete(key);
                     redisTemplate.delete(REDIS_OTP_COOLDOWN_PREFIX + email);
                     log.warn("Пользователь {} заблокирован за перебор OTP!", email);
-                    throw new RuntimeException("Слишком много неверных попыток. Зарегистрируйтесь заново.");
+                    throw new BusinessException("Слишком много неверных попыток. Зарегистрируйтесь заново.");
                 } else {
                     Long expire = redisTemplate.getExpire(key, TimeUnit.SECONDS);
                     if (expire != null && expire > 0) {
                         redisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(updatedUser), expire, TimeUnit.SECONDS);
                     }
-                    throw new RuntimeException("Неверный код! Осталось попыток: " + (3 - updatedUser.attempts()));
+                    throw new BusinessException("Неверный код! Осталось попыток: " + (3 - updatedUser.attempts()));
                 }
             }
 
             Role userRole = roleRepository.findByName("ROLE_USER")
-                    .orElseThrow(() -> new RuntimeException("Роль ROLE_USER не найдена!"));
+                    .orElseThrow(() -> new BusinessException("Роль ROLE_USER не найдена!"));
 
             User newUser = User.builder()
                     .email(pendingUser.email())
@@ -145,7 +146,7 @@ public class AuthService {
 
         } catch (JsonProcessingException e) {
             log.error("Ошибка десериализации пользователя из Redis", e);
-            throw new RuntimeException("Ошибка при чтении данных регистрации");
+            throw new BusinessException("Ошибка при чтении данных регистрации");
         }
     }
 
@@ -154,14 +155,14 @@ public class AuthService {
         log.info("Попытка входа: {}", request.email());
 
         User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new RuntimeException("Неверный email или пароль"));
+                .orElseThrow(() -> new BusinessException("Неверный email или пароль"));
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new RuntimeException("Неверный email или пароль");
+            throw new BusinessException("Неверный email или пароль");
         }
 
         if (!user.getIsActive()) {
-            throw new RuntimeException("Аккаунт заблокирован или не активирован.");
+            throw new BusinessException("Аккаунт заблокирован или не активирован.");
         }
 
         String accessToken = jwtService.generateToken(user);
@@ -186,7 +187,7 @@ public class AuthService {
         log.warn("Если ты видишь этот лог, значит кэша Redis не было для: {})", email);
 
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
+                .orElseThrow(() -> new BusinessException("Пользователь не найден"));
 
         return new UserProfileResponse(
                 user.getId(),
@@ -205,15 +206,15 @@ public class AuthService {
         String email = redisTemplate.opsForValue().get(redisKey);
 
         if (email == null) {
-            throw new RuntimeException("Refresh token недействителен или истек. Пожалуйста, авторизуйтесь заново.");
+            throw new BusinessException("Refresh token недействителен или истек. Пожалуйста, авторизуйтесь заново.");
         }
 
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
+                .orElseThrow(() -> new BusinessException("Пользователь не найден"));
 
         if (!user.getIsActive()) {
             redisTemplate.delete(redisKey);
-            throw new RuntimeException("Аккаунт деактивирован.");
+            throw new BusinessException("Аккаунт деактивирован.");
         }
 
         redisTemplate.delete(redisKey);
@@ -240,7 +241,7 @@ public class AuthService {
                     googleVerifier.verify(request.idToken());
 
             if (idToken == null) {
-                throw new RuntimeException("Недействительный токен Google");
+                throw new BusinessException("Недействительный токен Google");
             }
 
             com.google.api.client.googleapis.auth.oauth2.GoogleIdToken.Payload payload = idToken.getPayload();
@@ -252,7 +253,7 @@ public class AuthService {
                 log.info("Регистрация нового пользователя через Google: {}", email);
 
                 Role userRole = roleRepository.findByName("ROLE_USER")
-                        .orElseThrow(() -> new RuntimeException("Роль ROLE_USER не найдена!"));
+                        .orElseThrow(() -> new BusinessException("Роль ROLE_USER не найдена!"));
 
                 User newUser = User.builder()
                         .email(email)
@@ -267,7 +268,7 @@ public class AuthService {
             });
 
             if (!user.getIsActive()) {
-                throw new RuntimeException("Аккаунт деактивирован.");
+                throw new BusinessException("Аккаунт деактивирован.");
             }
 
             String accessToken = jwtService.generateToken(user);
@@ -284,7 +285,7 @@ public class AuthService {
 
         } catch (Exception e) {
             log.error("Ошибка при авторизации через Google: {}", e.getMessage());
-            throw new RuntimeException("Ошибка авторизации через Google. Попробуйте еще раз.");
+            throw new BusinessException("Ошибка авторизации через Google. Попробуйте еще раз.");
         }
     }
 
@@ -293,11 +294,11 @@ public class AuthService {
         log.info("Запрос OTP для смены пароля: {}", email);
 
         if (Boolean.TRUE.equals(redisTemplate.hasKey(REDIS_OTP_COOLDOWN_PREFIX + email))) {
-            throw new RuntimeException("Письмо уже отправлено. Подождите 1 минуту перед повторной попыткой.");
+            throw new BusinessException("Письмо уже отправлено. Подождите 1 минуту перед повторной попыткой.");
         }
 
         userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
+                .orElseThrow(() -> new BusinessException("Пользователь не найден"));
 
         String otpCode = String.format("%06d", new SecureRandom().nextInt(1000000));
 
@@ -318,15 +319,15 @@ public class AuthService {
         String savedOtp = redisTemplate.opsForValue().get(key);
 
         if (savedOtp == null) {
-            throw new RuntimeException("Код истек (прошло больше 5 минут) или не был запрошен.");
+            throw new BusinessException("Код истек (прошло больше 5 минут) или не был запрошен.");
         }
 
         if (!savedOtp.equals(request.otpCode())) {
-            throw new RuntimeException("Неверный код подтверждения!");
+            throw new BusinessException("Неверный код подтверждения!");
         }
 
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
+                .orElseThrow(() -> new BusinessException("Пользователь не найден"));
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);

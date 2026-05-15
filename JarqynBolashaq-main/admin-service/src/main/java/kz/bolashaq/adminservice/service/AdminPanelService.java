@@ -5,6 +5,7 @@ import kz.bolashaq.adminservice.dto.ApplicationEvent;
 import kz.bolashaq.adminservice.dto.ApplicationEventType;
 import kz.bolashaq.adminservice.dto.PanelFinalizeRequest;
 import kz.bolashaq.adminservice.dto.PanelRecommendationItem;
+import kz.bolashaq.adminservice.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -103,7 +104,7 @@ public class AdminPanelService {
             if ("REJECT".equals(currentRecommendation)
                     && decision.finalStatus().name().equals("APPROVED")) {
                 if (comment == null || comment.length() < 20) {
-                    throw new RuntimeException(
+                    throw new BusinessException(
                             "Нельзя одобрить заявку с recommendation=REJECT без override-комментария "
                                     + "(минимум 20 символов): " + decision.applicationId()
                     );
@@ -121,7 +122,7 @@ public class AdminPanelService {
                     decision.finalStatus().name(), comment, decision.applicationId()
             );
             if (updatedApp == 0) {
-                throw new RuntimeException("Заявка не найдена: " + decision.applicationId());
+                throw new BusinessException("Заявка не найдена: " + decision.applicationId());
             }
 
             jdbcTemplate.update(
