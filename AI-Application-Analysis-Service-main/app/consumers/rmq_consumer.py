@@ -11,6 +11,10 @@ from sqlalchemy.future import select
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.analysis import AIAnalysisRecord
+from app.services.application_context import (
+    ApplicationNotFoundError,
+    load_application_context,
+)
 from app.services.text_processor import TextProcessor
 from app.services.llm_service import AIService
 from app.services.plagiarism_service import check_motivation, format_warning
@@ -57,23 +61,28 @@ async def process_message(message: IncomingMessage):
     async with message.process():  # Автоматически отправляет ACK в RabbitMQ при успехе
         application_id = None
         try:
-            # 1. Читаем данные из сообщения
+            # 1. Читаем application_id из сообщения. Тексты и структурные поля
+            # подтягиваем из БД — это единственный источник правды (Kafka-событие
+            # может прийти позже, чем юзер дописал заявку).
             body = json.loads(message.body.decode())
             raw_application_id = body.get("application_id")
             application_id = UUID(str(raw_application_id))
-            essay_text = body.get("essay_text", "")
-            motivation_text = body.get("motivation_text", "")
 
             logger.info(f"[START] Получена заявка на ИИ-анализ: {application_id}")
 
-            # 2. Очистка текста (Глава 5.3.3)
-            clean_essay = TextProcessor.sanitize(essay_text)
-            clean_motivation = TextProcessor.sanitize(motivation_text)
+            # 2. Полный контекст из БД (essay, motivation, ent_score, gpa, social_status, achievements...)
+            async with AsyncSessionLocal() as ctx_db:
+                context = await load_application_context(ctx_db, application_id)
 
-            # 3. Отправка в Gemini (Глава 5.3.3)
-            ai_result = await ai_service.analyze_application(clean_essay, clean_motivation)
+            # 3. Sanitize свободного текста перед промптом
+            context.essay = TextProcessor.sanitize(context.essay)
+            context.motivation_letter = TextProcessor.sanitize(context.motivation_letter)
+            clean_motivation = context.motivation_letter
 
-            # 3b. Plagiarism check для мотивашки (ТЗ Этап 3 / Задача C).
+            # 4. Отправка в Gemini
+            ai_result = await ai_service.analyze_application(context)
+
+            # 4b. Plagiarism check для мотивашки (ТЗ Этап 3 / Задача C).
             # Падения embedding-сервиса не должны блокировать сохранение анализа.
             async with AsyncSessionLocal() as plagiarism_db:
                 try:
