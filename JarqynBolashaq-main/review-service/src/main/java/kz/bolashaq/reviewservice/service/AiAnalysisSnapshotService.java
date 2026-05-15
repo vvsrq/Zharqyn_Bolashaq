@@ -40,13 +40,16 @@ public class AiAnalysisSnapshotService {
                 .orElse(null);
     }
 
+    private static final String STATUS_SUCCESS = "SUCCESS";
+
     @Transactional
     public ReviewWorkspaceResponse.AiAnalysisDetail getOrAutoFetch(UUID applicationId) {
         var existing = repository.findByApplicationId(applicationId);
-        if (existing.isPresent()) {
+        // Используем кэш ТОЛЬКО для успешных снапшотов. FAILED/PROCESSING/UNAVAILABLE —
+        // транзиентные, всегда переспрашиваем у AI-сервиса (он мог ожить или дойти до SUCCESS).
+        if (existing.isPresent() && STATUS_SUCCESS.equalsIgnoreCase(existing.get().getStatus())) {
             return toDetail(existing.get());
         }
-        // Первый раз — fetch + сохранение. Дальше будем читать из БД.
         return refresh(applicationId);
     }
 
@@ -58,6 +61,11 @@ public class AiAnalysisSnapshotService {
             // AI-сервис вернул 404 — анализа ещё нет. Снапшот не пишем,
             // следующее открытие снова попробует.
             return null;
+        }
+
+        // Кэшируем только SUCCESS — failure/processing меняются, нет смысла фиксировать.
+        if (!STATUS_SUCCESS.equalsIgnoreCase(fresh.status())) {
+            return fresh;
         }
 
         AiAnalysisSnapshot snapshot = repository.findByApplicationId(applicationId)

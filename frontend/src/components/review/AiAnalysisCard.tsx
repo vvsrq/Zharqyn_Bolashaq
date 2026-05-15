@@ -80,11 +80,20 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
       )}
 
       {hasSnapshot && !isReady && (
-        <p className="text-sm text-surface-500">
-          {aiAnalysis?.status === 'PROCESSING'
-            ? 'AI ещё обрабатывает заявку. Попробуйте обновить через минуту.'
-            : aiAnalysis?.errorMessage || 'AI-анализ временно недоступен.'}
-        </p>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-900">
+          {aiAnalysis?.status === 'PROCESSING' && (
+            <p>AI ещё обрабатывает заявку. Попробуйте обновить через минуту.</p>
+          )}
+          {aiAnalysis?.status === 'FAILED' && (
+            <p>AI не смог проанализировать заявку (возможно, исчерпана квота модели). Нажмите «Обновить», когда квота восстановится.</p>
+          )}
+          {aiAnalysis?.status === 'UNAVAILABLE' && (
+            <p>{aiAnalysis?.errorMessage || 'AI-сервис временно недоступен. Попробуйте обновить позже.'}</p>
+          )}
+          {!['PROCESSING', 'FAILED', 'UNAVAILABLE'].includes(aiAnalysis?.status ?? '') && (
+            <p>{aiAnalysis?.errorMessage || `Статус AI-анализа: ${aiAnalysis?.status}`}</p>
+          )}
+        </div>
       )}
 
       {isReady && analysisData && (
