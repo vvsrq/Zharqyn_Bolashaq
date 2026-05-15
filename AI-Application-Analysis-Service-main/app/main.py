@@ -10,6 +10,8 @@ from sqlalchemy.future import select
 
 from app.core.security import require_internal_secret
 from app.schemas.plagiarism import PlagiarismResult
+from app.services.analysis_runner import ApplicationNotFoundError, retry_analysis
+from app.services.llm_service import AIService
 from app.services.plagiarism_service import check_motivation
 
 from app.core.config import settings
@@ -147,3 +149,34 @@ async def plagiarism_check(
         # Текст слишком короткий для осмысленного сравнения.
         return PlagiarismResult(matches=[], threshold=0.85, embedding_stored=False)
     return result
+
+
+_retry_ai_service = AIService()
+
+
+@app.post(
+    "/api/v1/analysis/{application_id}/retry",
+    response_model=AIAnalysisResponse,
+    dependencies=[Depends(require_internal_secret)],
+)
+async def retry_analysis_endpoint(application_id: UUID):
+    """
+    Повторно запустить AI-анализ заявки. Перезаписывает analysis_results.
+    Дёргается review-service'ом, когда reviewer/админ нажимает «Обновить»
+    на карточке AI Assistant.
+
+    Возвращает свежий AIAnalysisResponse — даже если status=FAILED, чтобы
+    клиент мог отрисовать сообщение «не получилось, повторите позже».
+    """
+    try:
+        record = await retry_analysis(application_id, _retry_ai_service)
+    except ApplicationNotFoundError:
+        raise HTTPException(status_code=404, detail="application not found")
+
+    return AIAnalysisResponse(
+        application_id=record.application_id,
+        analysis_data=record.structured_output if record.structured_output else None,
+        model_version=record.model_version,
+        generated_at=record.generated_at,
+        status=record.status,
+    )

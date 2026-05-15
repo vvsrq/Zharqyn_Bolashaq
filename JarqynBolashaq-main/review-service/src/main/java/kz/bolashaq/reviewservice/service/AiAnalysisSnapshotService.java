@@ -50,13 +50,19 @@ public class AiAnalysisSnapshotService {
         if (existing.isPresent() && STATUS_SUCCESS.equalsIgnoreCase(existing.get().getStatus())) {
             return toDetail(existing.get());
         }
-        return refresh(applicationId);
+        // Только READ из AI-сервиса — Gemini не дёргаем. Если там SUCCESS — закэшируем.
+        return persistIfSuccess(applicationId, aiAnalysisClient.getAnalysis(applicationId));
     }
 
+    /** Явный refresh от пользователя — реально перезапускает Gemini. */
     @Transactional
     public ReviewWorkspaceResponse.AiAnalysisDetail refresh(UUID applicationId) {
-        ReviewWorkspaceResponse.AiAnalysisDetail fresh = aiAnalysisClient.getAnalysis(applicationId);
+        return persistIfSuccess(applicationId, aiAnalysisClient.retryAnalysis(applicationId));
+    }
 
+    private ReviewWorkspaceResponse.AiAnalysisDetail persistIfSuccess(
+            UUID applicationId, ReviewWorkspaceResponse.AiAnalysisDetail fresh
+    ) {
         if (fresh == null) {
             // AI-сервис вернул 404 — анализа ещё нет. Снапшот не пишем,
             // следующее открытие снова попробует.
