@@ -13,11 +13,13 @@ import {
   DOCUMENT_TYPE_LABELS,
   DOCUMENT_VERIFICATION_COLORS,
   DOCUMENT_VERIFICATION_LABELS,
+  EVENT_TYPE_LABELS,
   downloadBlob,
   formatDateTime,
   STATUS_LABELS,
   STATUS_COLORS
 } from '@/utils/helpers';
+import type { ApplicationStatus } from '@/types';
 import toast from 'react-hot-toast';
 
 export function ApplicationDetailPage() {
@@ -100,24 +102,32 @@ export function ApplicationDetailPage() {
         <div className="mb-6 card">
           <h3 className="mb-4 font-display text-xl text-surface-800">История заявки</h3>
           <div className="relative pl-4 border-l-2 border-surface-200 space-y-6">
-            {history.map((item) => (
-              <div key={item.id} className="relative">
-                <div className="absolute -left-[21px] mt-1 h-3 w-3 rounded-full bg-brand-500 ring-4 ring-white" />
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1">
-                  <span className={`badge ${STATUS_COLORS[item.status]}`}>
-                    {STATUS_LABELS[item.status]}
-                  </span>
-                  <span className="text-xs text-surface-400 font-mono">
-                    {formatDateTime(item.changedAt)}
-                  </span>
+            {history.map((item) => {
+              const status = (item.toStatus || item.fromStatus) as ApplicationStatus | undefined;
+              return (
+                <div key={item.id} className="relative">
+                  <div className="absolute -left-[21px] mt-1 h-3 w-3 rounded-full bg-brand-500 ring-4 ring-white" />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1">
+                    <span className="text-sm font-semibold text-surface-700">
+                      {EVENT_TYPE_LABELS[item.eventType] || item.eventType}
+                    </span>
+                    {status && STATUS_LABELS[status] && (
+                      <span className={`badge ${STATUS_COLORS[status]}`}>
+                        {STATUS_LABELS[status]}
+                      </span>
+                    )}
+                    <span className="text-xs text-surface-400 font-mono">
+                      {formatDateTime(item.occurredAt)}
+                    </span>
+                  </div>
+                  {item.comment && (
+                    <p className="text-sm text-surface-600 bg-surface-50 p-2 rounded-lg mt-2 inline-block">
+                      {item.comment}
+                    </p>
+                  )}
                 </div>
-                {item.comment && (
-                  <p className="text-sm text-surface-600 bg-surface-50 p-2 rounded-lg mt-2 inline-block">
-                    {item.comment}
-                  </p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -169,7 +179,7 @@ export function ApplicationDetailPage() {
               <div key={p.priority} className="rounded-xl bg-surface-50 p-4">
                 <span className="mr-3 text-sm font-bold text-brand-600">#{p.priority}</span>
                 <span className="text-sm text-surface-700">
-                  Программа: {p.programId.slice(0, 8)}... | ВУЗ: {p.universityId.slice(0, 8)}...
+                  Программа: {p.programId ? `${p.programId.slice(0, 8)}...` : '—'} | ВУЗ: {p.universityId ? `${p.universityId.slice(0, 8)}...` : '—'}
                 </span>
               </div>
             ))}

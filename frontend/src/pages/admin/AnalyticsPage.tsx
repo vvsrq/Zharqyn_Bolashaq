@@ -68,14 +68,14 @@ export function AnalyticsPage() {
           <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><TrendingUp className="h-6 w-6" /></div>
           <div>
             <p className="text-sm font-medium text-surface-500">Конверсия (Одобрения)</p>
-            <p className="text-2xl font-bold text-surface-900">{(data.conversionRate * 100).toFixed(1)}%</p>
+            <p className="text-2xl font-bold text-surface-900">{((data.conversionRate ?? 0) * 100).toFixed(1)}%</p>
           </div>
         </div>
         <div className="card border-violet-100 bg-violet-50/50 flex items-center gap-4">
           <div className="p-3 bg-violet-100 text-violet-600 rounded-xl"><BrainCircuit className="h-6 w-6" /></div>
           <div>
             <p className="text-sm font-medium text-surface-500">Средний AI Score</p>
-            <p className="text-2xl font-bold text-surface-900">{data.avgAIScore.toFixed(1)} <span className="text-sm font-normal text-surface-400">/ 100</span></p>
+            <p className="text-2xl font-bold text-surface-900">{(data.avgAIScore ?? 0).toFixed(1)} <span className="text-sm font-normal text-surface-400">/ 100</span></p>
           </div>
         </div>
       </div>

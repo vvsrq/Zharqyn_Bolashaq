@@ -34,8 +34,11 @@ export const careerApi = {
   },
 
   generateMotivation: async (payload: any) => {
-    const { data } = await api.post<{ draft: string }>('/career/ai/motivation/generate', payload);
-    return data;
+    const { data } = await api.post<{ draft_text: string; word_count: number }>(
+      '/career/ai/motivation/generate',
+      payload,
+    );
+    return { draft: data.draft_text, wordCount: data.word_count };
   },
 
   updateSessionDraft: async (sessionId: string, motivationDraft: string) => {

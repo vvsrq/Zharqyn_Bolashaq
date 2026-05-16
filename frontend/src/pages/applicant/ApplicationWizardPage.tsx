@@ -43,6 +43,7 @@ import {
 } from '@/utils/helpers';
 import type { DocumentType } from '@/types';
 import toast from 'react-hot-toast';
+import { useAuthStore } from '@/store/authStore';
 
 const STEPS =[
   { id: 'personal', label: 'Личные данные', icon: User },
@@ -291,15 +292,19 @@ function PersonalStep({
   setSaving: (v: boolean) => void;
 }) {
   const pd = application.personalData;
+  const user = useAuthStore((s) => s.user);
   const [regions, setRegions] = useState<string[]>([]);
+
+  const nationalities = ['Казахстан', 'Россия', 'Узбекистан', 'Киргизия', 'Таджикистан', 'Туркменистан', 'Другое'];
+  const cities = ['Алматы', 'Астана', 'Шымкент', 'Караганда', 'Актобе', 'Тараз', 'Павлодар', 'Усть-Каменогорск', 'Семей', 'Костанай', 'Кызылорда', 'Уральск', 'Петропавловск', 'Атырау', 'Актау', 'Талдыкорган', 'Экибастуз', 'Рудный', 'Жезказган', 'Сатпаев', 'Балхаш', 'Кентау', 'Капшагай', 'Риддер', 'Текели', 'Шахтинск', 'Степногорск', 'Аркалык', 'Лисаковск', 'Шу', 'Жаркент', 'Ушарал', 'Аягоз', 'Зайсан', 'Аксу', 'Темиртау', 'Каражал', 'Приозёрск', 'Другое'];
 
   useEffect(() => {
     catalogApi.getRegions().then((r) => setRegions(r.data)).catch(() => {});
   },[]);
 
   const [form, setForm] = useState<PersonalData>({
-    firstName: pd?.firstName || '',
-    lastName: pd?.lastName || '',
+    firstName: user?.firstName || pd?.firstName || '',
+    lastName: user?.lastName || pd?.lastName || '',
     patronymic: pd?.patronymic || '',
     birthDate: pd?.birthDate || '',
     gender: pd?.gender || '',
@@ -307,13 +312,37 @@ function PersonalStep({
     city: pd?.city || '',
     address: pd?.address || '',
     nationality: pd?.nationality || '',
-    iin: application.iin || '',
+    iin: user?.iin || application.iin || '',
     socialStatus: pd?.socialStatus || 'NONE',
     regionOfResidence: pd?.regionOfResidence || '',
   });
 
+  useEffect(() => {
+    setForm({
+      firstName: user?.firstName || pd?.firstName || '',
+      lastName: user?.lastName || pd?.lastName || '',
+      patronymic: pd?.patronymic || '',
+      birthDate: pd?.birthDate || '',
+      gender: pd?.gender || '',
+      phone: pd?.phone || '',
+      city: pd?.city || '',
+      address: pd?.address || '',
+      nationality: pd?.nationality || '',
+      iin: user?.iin || application.iin || '',
+      socialStatus: pd?.socialStatus || 'NONE',
+      regionOfResidence: pd?.regionOfResidence || '',
+    });
+  }, [pd, user, application.iin]);
+
   const update = (field: keyof PersonalData, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handlePhoneChange = (value: string) => {
+    if (!value.startsWith('+7')) {
+      value = '+7' + value.replace(/^\+7/, '');
+    }
+    update('phone', value);
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -334,11 +363,11 @@ function PersonalStep({
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Имя *</label>
-          <input value={form.firstName} onChange={(e) => update('firstName', e.target.value)} className="input-field" required />
+          <input value={form.firstName} disabled className="input-field bg-surface-100" />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Фамилия *</label>
-          <input value={form.lastName} onChange={(e) => update('lastName', e.target.value)} className="input-field" required />
+          <input value={form.lastName} disabled className="input-field bg-surface-100" />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Отчество</label>
@@ -346,7 +375,7 @@ function PersonalStep({
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">ИИН</label>
-          <input value={form.iin || ''} onChange={(e) => update('iin', e.target.value.replace(/\D/g, '').slice(0, 12))} className="input-field font-mono" maxLength={12} />
+          <input value={form.iin || ''} disabled className="input-field font-mono bg-surface-100" />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Дата рождения *</label>
@@ -362,15 +391,21 @@ function PersonalStep({
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Телефон *</label>
-          <input value={form.phone} onChange={(e) => update('phone', e.target.value)} className="input-field" placeholder="+77001234567" />
+          <input value={form.phone} onChange={(e) => handlePhoneChange(e.target.value)} className="input-field" placeholder="+77001234567" />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Гражданство *</label>
-          <input value={form.nationality} onChange={(e) => update('nationality', e.target.value)} className="input-field" placeholder="Казахстан" />
+          <select value={form.nationality} onChange={(e) => update('nationality', e.target.value)} className="input-field">
+            <option value="">Выберите</option>
+            {nationalities.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Город *</label>
-          <input value={form.city} onChange={(e) => update('city', e.target.value)} className="input-field" />
+          <select value={form.city} onChange={(e) => update('city', e.target.value)} className="input-field">
+            <option value="">Выберите</option>
+            {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Адрес *</label>
@@ -429,6 +464,17 @@ function EducationStep({
     entProfile: ed?.entProfile || '',
   });
 
+  useEffect(() => {
+    setForm({
+      schoolName: ed?.schoolName || '',
+      graduationYear: ed?.graduationYear || new Date().getFullYear(),
+      gpa: ed?.gpa || 0,
+      entScore: ed?.entScore || 0,
+      entCertificateNum: ed?.entCertificateNum || '',
+      entProfile: ed?.entProfile || '',
+    });
+  }, [ed]);
+
   const update = (field: keyof Education, value: string | number) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
@@ -458,8 +504,8 @@ function EducationStep({
           <input type="number" value={form.graduationYear} onChange={(e) => update('graduationYear', +e.target.value)} className="input-field" min={2000} max={2030} />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-5) *</label>
-          <input type="number" value={form.gpa} onChange={(e) => update('gpa', +e.target.value)} className="input-field" min={0} max={5} step={0.01} />
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-4) *</label>
+          <input type="number" value={form.gpa} onChange={(e) => update('gpa', Math.min(4, +e.target.value))} className="input-field" min={0} max={4} step={0.1} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">Балл ЕНТ (0-140) *</label>
@@ -510,6 +556,10 @@ function AchievementsStep({
       ? application.achievements.map(mapAchievementToDraft)
       : [createEmptyAchievementDraft()]
   );
+
+  useEffect(() => {
+    setAchievements(application.achievements?.length ? application.achievements.map(mapAchievementToDraft) : [createEmptyAchievementDraft()]);
+  }, [application.achievements]);
 
   useEffect(() => {
     loadDocuments();
@@ -934,6 +984,11 @@ function NarrativeStep({
   const[essay, setEssay] = useState(application.essay || '');
   const [motivationLetter, setMotivationLetter] = useState(application.motivationLetter || '');
 
+  useEffect(() => {
+    setEssay(application.essay || '');
+    setMotivationLetter(application.motivationLetter || '');
+  }, [application.essay, application.motivationLetter]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -1011,6 +1066,10 @@ function PreferencesStep({
       ? application.preferences
       : [{ priority: 1, regionId: '', universityId: '', programId: '' }]
   );
+
+  useEffect(() => {
+    setPreferences(application.preferences?.length ? application.preferences : [{ priority: 1, regionId: '', universityId: '', programId: '' }]);
+  }, [application.preferences]);
   const [regions, setRegions] = useState<string[]>([]);
   const[universities, setUniversities] = useState<University[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -1437,7 +1496,7 @@ function ReviewStep({ application }: { application: Application }) {
         <div className="rounded-xl bg-surface-50 p-5">
           {application.achievements && application.achievements.length > 0 ? (
             <div className="space-y-3 text-sm">
-              {application.achievements.map((achievement, index) => (
+              {application.achievements.filter(a => a).map((achievement, index) => (
                 <div key={achievement.id || `${achievement.title}-${index}`} className="rounded-xl bg-white p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-brand-600">
@@ -1499,10 +1558,10 @@ function ReviewStep({ application }: { application: Application }) {
         <div className="rounded-xl bg-surface-50 p-5">
           {application.preferences && application.preferences.length > 0 ? (
             <div className="space-y-2 text-sm">
-              {application.preferences.map((p) => (
+              {application.preferences.filter(p => p).map((p) => (
                 <p key={p.priority}>
                   <span className="font-semibold text-brand-600">#{p.priority}</span>{' '}
-                  Программа: {p.programId.slice(0, 8)}... • ВУЗ: {p.universityId.slice(0, 8)}...
+                  Программа: {p.programId ? `${p.programId.slice(0, 8)}...` : '—'} • ВУЗ: {p.universityId ? `${p.universityId.slice(0, 8)}...` : '—'}
                 </p>
               ))}
             </div>

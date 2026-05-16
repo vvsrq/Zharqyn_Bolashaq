@@ -1,0 +1,131 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { authApi } from '@/api/auth';
+import { useAuthStore } from '@/store/authStore';
+import { Spinner } from '@/components/ui';
+import { ArrowLeft, KeyRound, Mail } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export function ChangePasswordPage() {
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const email = user?.email || '';
+  const [step, setStep] = useState<'request' | 'confirm'>('request');
+  const [otpCode, setOtpCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleRequestOtp = async () => {
+    if (!email) {
+      toast.error('Email не определён — войдите заново');
+      return;
+    }
+    setLoading(true);
+    try {
+      await authApi.requestPasswordOtp(email);
+      toast.success('OTP код отправлен на ' + email);
+      setStep('confirm');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Не удалось отправить OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await authApi.confirmPasswordReset({ otpCode, newPassword });
+      toast.success('Пароль успешно изменён');
+      navigate('/profile');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Ошибка смены пароля');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-xl px-4 py-10 sm:px-6">
+      <Link to="/profile" className="btn-ghost mb-6 inline-flex text-surface-500">
+        <ArrowLeft className="h-4 w-4" /> Назад в профиль
+      </Link>
+
+      <div className="rounded-2xl border border-surface-200 bg-white p-8 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50">
+            <KeyRound className="h-6 w-6 text-amber-600" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl text-surface-900">Смена пароля</h1>
+            <p className="mt-1 text-sm text-surface-500">
+              {step === 'request'
+                ? 'Мы отправим OTP на ваш email для подтверждения'
+                : `OTP отправлен на ${email}`}
+            </p>
+          </div>
+        </div>
+
+        {step === 'request' ? (
+          <div className="space-y-5">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-surface-700">Email</label>
+              <div className="flex items-center gap-2 rounded-xl border border-surface-200 bg-surface-50 px-4 py-3 text-sm text-surface-700">
+                <Mail className="h-4 w-4 text-surface-400" />
+                <span>{email || '—'}</span>
+              </div>
+            </div>
+            <button
+              onClick={handleRequestOtp}
+              disabled={loading || !email}
+              className="btn-primary w-full py-3.5"
+            >
+              {loading ? <Spinner /> : 'Отправить OTP'}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleConfirm} className="space-y-5">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-surface-700">OTP код</label>
+              <input
+                type="text"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="input-field font-mono text-center text-xl tracking-widest"
+                placeholder="000000"
+                maxLength={6}
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-surface-700">Новый пароль</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="input-field"
+                placeholder="Минимум 8 символов"
+                minLength={8}
+                required
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => { setStep('request'); setOtpCode(''); setNewPassword(''); }}
+                className="btn-secondary flex-1"
+                disabled={loading}
+              >
+                Назад
+              </button>
+              <button type="submit" disabled={loading} className="btn-primary flex-1 py-3.5">
+                {loading ? <Spinner /> : 'Сменить пароль'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

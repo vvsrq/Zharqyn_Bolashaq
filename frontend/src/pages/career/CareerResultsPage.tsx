@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { CareerResult, DirectionDetail } from '@/types/career';
 import { Sparkles, BookOpen, ChevronRight } from 'lucide-react';
@@ -7,16 +7,41 @@ import { careerApi } from '@/api/career';
 import { CareerChatWidget } from '@/components/career/CareerChatWidget';
 import toast from 'react-hot-toast';
 
+const CAREER_RESULTS_STORAGE_KEY = 'career-results-state';
+
+function loadSavedCareerResult(): CareerResult | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(CAREER_RESULTS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CareerResult) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCareerResult(result: CareerResult) {
+  if (typeof window === 'undefined') return;
+  window.sessionStorage.setItem(CAREER_RESULTS_STORAGE_KEY, JSON.stringify(result));
+}
+
 export function CareerResultsPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const result = location.state?.result as CareerResult;
+  const incomingResult = location.state?.result as CareerResult;
+  const [result, setResult] = useState<CareerResult | null>(incomingResult || loadSavedCareerResult());
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedDirection, setSelectedDirection] = useState<DirectionDetail | null>(null);
   const [personalStory, setPersonalStory] = useState('');
   const [longTermGoal, setLongTermGoal] = useState('');
-  const[isGenerating, setIsGenerating] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  useEffect(() => {
+    if (incomingResult) {
+      setResult(incomingResult);
+      saveCareerResult(incomingResult);
+    }
+  }, [incomingResult]);
 
   if (!result || !result.directions) {
     return <Navigate to="/career" replace />;

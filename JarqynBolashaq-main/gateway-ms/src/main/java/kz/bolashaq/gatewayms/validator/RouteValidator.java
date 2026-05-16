@@ -16,6 +16,9 @@ import java.util.function.Predicate;
             "/api/v1/auth/**",
             "/api/v1/catalog/**",
             "/api/v1/public/**",
+            // Internal endpoints защищены X-Internal-Secret на уровне сервиса —
+            // JWT здесь не требуется (например telegram link consume для бота).
+            "/api/v1/internal/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",

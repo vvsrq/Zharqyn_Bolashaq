@@ -67,6 +67,9 @@ jwt:
 
 app:
   internal-secret: ${APP_INTERNAL_SECRET}
+  telegram:
+    bot-username: ${TG_BOT_USERNAME:}
+    link-ttl-seconds: ${TG_LINK_TTL_SECONDS:600}
 
 springdoc:
   api-docs:

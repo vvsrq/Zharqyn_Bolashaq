@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { careerApi } from '@/api/career';
 import { applicationsApi } from '@/api/applications';
@@ -6,29 +6,84 @@ import { Spinner } from '@/components/ui';
 import { FileEdit, ArrowRight, Bot } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const CAREER_HANDOFF_STORAGE_KEY = 'career-handoff-state';
+
+type CareerHandoffState = {
+  sessionId: string;
+  draft: string;
+  direction: string;
+};
+
+function loadSavedHandoffState(): CareerHandoffState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(CAREER_HANDOFF_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CareerHandoffState) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveHandoffState(state: CareerHandoffState) {
+  if (typeof window === 'undefined') return;
+  window.sessionStorage.setItem(CAREER_HANDOFF_STORAGE_KEY, JSON.stringify(state));
+}
+
+function clearHandoffState() {
+  if (typeof window === 'undefined') return;
+  window.sessionStorage.removeItem(CAREER_HANDOFF_STORAGE_KEY);
+}
+
 export function CareerHandoffPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const state = location.state as { sessionId?: string; draft?: string; direction?: string };
+  const incomingState = location.state as { sessionId?: string; draft?: string; direction?: string };
+  const savedState = loadSavedHandoffState();
+  const resolvedState = incomingState?.sessionId
+    ? {
+        sessionId: incomingState.sessionId,
+        draft: incomingState.draft || '',
+        direction: incomingState.direction || 'Неизвестное направление',
+      }
+    : savedState;
 
-  const [draft, setDraft] = useState(state?.draft || '');
+  const [draft, setDraft] = useState(resolvedState?.draft || '');
+  const [direction, setDirection] = useState(resolvedState?.direction || 'Неизвестное направление');
+  const [sessionId, setSessionId] = useState(resolvedState?.sessionId);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!state?.sessionId) {
+  useEffect(() => {
+    if (incomingState?.sessionId) {
+      const stateToSave: CareerHandoffState = {
+        sessionId: incomingState.sessionId,
+        draft: incomingState.draft || '',
+        direction: incomingState.direction || 'Неизвестное направление',
+      };
+      saveHandoffState(stateToSave);
+      setSessionId(stateToSave.sessionId);
+      setDirection(stateToSave.direction);
+      setDraft(stateToSave.draft);
+    }
+  }, [incomingState]);
+
+  useEffect(() => {
+    if (sessionId) {
+      saveHandoffState({ sessionId, draft, direction });
+    }
+  }, [sessionId, draft, direction]);
+
+  if (!sessionId) {
     return <Navigate to="/career" replace />;
   }
 
   const handleCreateApplication = async () => {
     setIsSubmitting(true);
     try {
-      // 1. Сохраняем отредактированный драфт в сессии
-      await careerApi.updateSessionDraft(state.sessionId!, draft);
-      
-      // 2. Создаем реальную заявку
-      const { data: application } = await applicationsApi.createFromCareer(state.sessionId!);
-      
+      await careerApi.updateSessionDraft(sessionId, draft);
+      const { data: application } = await applicationsApi.createFromCareer(sessionId);
+
+      clearHandoffState();
       toast.success('Заявка создана! Заполните оставшиеся поля.', { duration: 5000 });
-      // 3. Редирект в визард на заполнение анкеты
       navigate(`/application/${application.id}/edit`);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Ошибка создания заявки');
@@ -45,7 +100,7 @@ export function CareerHandoffPage() {
         </div>
         <div>
           <h1 className="font-display text-3xl text-surface-900">Черновик заявки</h1>
-          <p className="mt-1 text-surface-500">Направление: {state.direction}</p>
+          <p className="mt-1 text-surface-500">Направление: {direction}</p>
         </div>
       </div>
 

@@ -93,9 +93,15 @@ export function ReviewerWorkspacePage() {
   const requiresOverride = delta > 20 || isTierMismatch;
   const canApprove = workspace.documentSummary.canApprove;
 
+  const isFinalized = app.status === 'APPROVED' || app.status === 'REJECTED';
+
   const handleSaveAssessment = async () => {
-    if (requiresOverride && !aiOverrideNote.trim()) {
-      toast.error('Объясните причину расхождения с ИИ (AI Override Note)');
+    if (isFinalized) {
+      toast.error('Заявка уже финализирована — оценку нельзя изменить');
+      return;
+    }
+    if (requiresOverride && (!aiOverrideNote.trim() || aiOverrideNote.trim().length < 20)) {
+      toast.error('Объясните причину расхождения с ИИ (минимум 20 символов)');
       return;
     }
     if (!justification.trim() || justification.length < 20) {
@@ -109,11 +115,11 @@ export function ReviewerWorkspacePage() {
         recommendation,
         justification,
         aiOverrideNote: requiresOverride ? aiOverrideNote : undefined,
-        scores: Object.entries(scores).map(([code, score]) => ({ criterionCode: code, score }))
+        scores: Object.entries(scores).map(([code, score]) => ({ criterionCode: code, score: Math.round(score) }))
       });
       toast.success('Review успешно сохранен!');
-    } catch {
-      toast.error('Ошибка сохранения');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Ошибка сохранения');
     } finally {
       setSaving(false);
     }
@@ -253,7 +259,12 @@ export function ReviewerWorkspacePage() {
           </div>
 
           <div className="w-full lg:w-48 flex flex-col justify-end h-full">
-            <button onClick={handleSaveAssessment} disabled={saving} className="btn-primary w-full shadow-xl py-4">
+            {isFinalized && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-2">
+                Заявка финализирована — изменение оценки невозможно.
+              </p>
+            )}
+            <button onClick={handleSaveAssessment} disabled={saving || isFinalized} className="btn-primary w-full shadow-xl py-4 disabled:opacity-50">
               {saving ? <Spinner /> : <><Save className="h-5 w-5" /> Сохранить</>}
             </button>
           </div>

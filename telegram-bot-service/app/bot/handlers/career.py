@@ -2,11 +2,13 @@ from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
+import logging
 
 from app.bot.states.career import CareerTest
 from app.bot.keyboards import career as kb
 from app.services.ai_client import submit_career_test
 
+logger = logging.getLogger(__name__)
 router = Router(name="career_router")
 
 # --- ШАГ 1: Запуск ---
@@ -73,22 +75,41 @@ async def process_personality(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
     # Идем в AI-сервис
-    results = await submit_career_test(user_data)
+    logger.info(f"Submitting career test with answers: {user_data}")
+    result = await submit_career_test(user_data)
 
-    if not results:
+    if not result:
+        logger.error(f"AI service returned None/empty result")
         await callback.message.answer(
             "❌ К сожалению, сервис профориентации временно недоступен. Попробуйте позже."
+        )
+        return
+
+    directions = result.get("directions", [])
+    summary = result.get("summary_for_user", "")
+    
+    logger.info(f"AI Result: {len(directions)} directions, summary length: {len(summary)}")
+    
+    if not directions:
+        logger.error(f"No directions in AI response. Full result: {result}")
+        await callback.message.answer(
+            "❌ ИИ не смог определить подходящие направления. Попробуйте еще раз."
         )
         return
 
     # Рендерим результат
     response_text = "🎯 <b>На основе ваших ответов, ИИ рекомендует следующие направления:</b>\n\n"
     
-    for i, direction in enumerate(results, 1):
-        # Ожидаем, что AI вернет объекты с name и reason
-        name = direction.get("name", "Направление")
-        reason = direction.get("reason", "")
-        response_text += f"{i}. <b>{name}</b>\n<i>{reason}</i>\n\n"
+    for i, direction in enumerate(directions, 1):
+        # AI возвращает объекты с label, reasoning и match_percent
+        label = direction.get("label", "Направление")
+        reasoning = direction.get("reasoning", "")
+        match_percent = direction.get("match_percent", 0)
+        logger.debug(f"Direction {i}: {label} ({match_percent}%), reasoning length: {len(reasoning)}")
+        response_text += f"{i}. <b>{label}</b> ({match_percent}%)\n<i>{reasoning}</i>\n\n"
+
+    if summary:
+        response_text += f"<i>💡 {summary}</i>\n\n"
 
     response_text += "Узнайте больше подробностей и подайте заявку на стипендию прямо сейчас!"
 
