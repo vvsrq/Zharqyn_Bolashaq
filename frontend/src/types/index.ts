@@ -179,11 +179,29 @@ export interface ApplicationListItem {
   updatedAt: string;
 }
 
+export type ApplicationEventType =
+  | 'SUBMITTED'
+  | 'AI_ANALYSIS_COMPLETED'
+  | 'REVIEWER_ASSIGNED'
+  | 'DOCUMENT_UPLOADED'
+  | 'DOCUMENT_VERIFIED'
+  | 'DOCUMENT_REJECTED'
+  | 'RECOMMENDATION_GIVEN'
+  | 'FINAL_DECISION'
+  | 'COMMENT_ADDED'
+  | 'STATUS_CHANGED'
+  | 'CAREER_LINKED';
+
 export interface ApplicationHistoryItem {
   id: string;
-  status: ApplicationStatus;
+  eventType: ApplicationEventType;
+  fromStatus?: string | null;
+  toStatus?: string | null;
+  actorId?: string | null;
+  actorRole?: string | null;
   comment?: string | null;
-  changedAt: string;
+  payload?: Record<string, unknown> | null;
+  occurredAt: string;
 }
 
 // ==================== Catalog ====================

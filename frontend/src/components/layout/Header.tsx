@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/helpers';
-import { GraduationCap, Menu, X, LogOut, User, LayoutDashboard, Search } from 'lucide-react';
+import { GraduationCap, Menu, X, LogOut, User, Search } from 'lucide-react';
 import { hasRole } from '@/utils/auth';
 import { ManagerAiAssistant } from '../admin/ManagerAiAssistant';
 
@@ -25,19 +25,26 @@ export function Header() {
     }
   },[fetchUser, isAuthenticated, user]);
 
+  // Менеджеры (admin / reviewer) видят только админскую навигацию,
+  // обычный USER — кабинет / профориентацию / каталог.
   const navLinks = isAuthenticated
-    ? [
-        ...(isAdmin ?[
-          { to: '/admin', label: 'Админ заявки', match: '/admin' },
-          { to: '/admin/monitoring', label: 'Мониторинг', match: '/admin/monitoring' },
-          { to: '/admin/analytics', label: 'Аналитика', match: '/admin/analytics' }, // <-- Добавили Аналитику
-        ] : []),
-        ...(isReviewer ?[{ to: '/review', label: 'Review', match: '/review' }] :[]),
-        { to: '/dashboard', label: 'Кабинет', match: '/dashboard' },
-        { to: '/career', label: 'Профориентация (AI)' },
-        { to: '/catalog', label: 'Каталог программ' },
-      ]
-    :[
+    ? isManager
+      ? [
+          ...(isAdmin
+            ? [
+                { to: '/admin', label: 'Админ заявки', match: '/admin' },
+                { to: '/admin/monitoring', label: 'Мониторинг', match: '/admin/monitoring' },
+                { to: '/admin/analytics', label: 'Аналитика', match: '/admin/analytics' },
+              ]
+            : []),
+          ...(isReviewer ? [{ to: '/review', label: 'Review', match: '/review' }] : []),
+        ]
+      : [
+          { to: '/dashboard', label: 'Кабинет', match: '/dashboard' },
+          { to: '/career', label: 'Профориентация (AI)' },
+          { to: '/catalog', label: 'Каталог программ' },
+        ]
+    : [
         { to: '/catalog', label: 'Каталог программ' },
         { to: '/check-status', label: 'Проверить статус' },
       ];
@@ -127,18 +134,6 @@ export function Header() {
                 </button>
               )}
 
-              {isAdmin && (
-                <Link to={isAdmin ? '/admin' : '/review'} className="btn-ghost text-xs">
-                  <LayoutDashboard className="h-4 w-4" />
-                  {isAdmin ? 'Админ' : 'Review'}
-                </Link>
-              )}
-              {!isAdmin && isReviewer && (
-                <Link to="/review" className="btn-ghost text-xs">
-                  <LayoutDashboard className="h-4 w-4" />
-                  Review
-                </Link>
-              )}
               <Link
                 to="/profile"
                 className={cn(

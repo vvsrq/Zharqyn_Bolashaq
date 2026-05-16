@@ -201,7 +201,8 @@ public class MonitoringService {
 
     private MonitoringRecipient findRecipient(UUID applicationId) {
         return monitoringRecipientRepository.findByApplicationId(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Для этой заявки мониторинг ещё не активирован"));
+                .orElseThrow(() -> new java.util.NoSuchElementException(
+                        "Для этой заявки мониторинг ещё не активирован"));
     }
 
     private void requireAdmin(boolean isAdmin) {

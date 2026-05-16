@@ -5,6 +5,7 @@ import type {
   AchievementResult,
   AlertSeverity,
   AlertStatus,
+  ApplicationEventType,
   ApplicationStatus,
   ComplianceStatus,
   DocumentType,
@@ -25,6 +26,20 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   APPROVED: 'Одобрена',
   REJECTED: 'Отклонена',
   WAITING_DOCUMENTS: 'Ожидание документов',
+};
+
+export const EVENT_TYPE_LABELS: Record<ApplicationEventType, string> = {
+  SUBMITTED: 'Заявка отправлена',
+  AI_ANALYSIS_COMPLETED: 'AI-анализ завершён',
+  REVIEWER_ASSIGNED: 'Назначен рецензент',
+  DOCUMENT_UPLOADED: 'Загружен документ',
+  DOCUMENT_VERIFIED: 'Документ подтверждён',
+  DOCUMENT_REJECTED: 'Документ отклонён',
+  RECOMMENDATION_GIVEN: 'Рекомендация рецензента',
+  FINAL_DECISION: 'Финальное решение',
+  COMMENT_ADDED: 'Добавлен комментарий',
+  STATUS_CHANGED: 'Изменён статус',
+  CAREER_LINKED: 'Привязка профориентации',
 };
 
 export const STATUS_COLORS: Record<ApplicationStatus, string> = {

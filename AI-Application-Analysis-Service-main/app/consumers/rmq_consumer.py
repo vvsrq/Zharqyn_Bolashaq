@@ -70,8 +70,25 @@ async def process_message(message: IncomingMessage):
             clean_essay = TextProcessor.sanitize(essay_text)
             clean_motivation = TextProcessor.sanitize(motivation_text)
 
-            # 3. Отправка в Gemini (Глава 5.3.3)
-            ai_result = await ai_service.analyze_application(clean_essay, clean_motivation)
+            # 3. Структурированный контекст (ent_score / gpa / achievements / social_status / region) —
+            # без него LLM ставил всё в 0 и помечал поля как missing.
+            structured_context = {
+                "ent_score": body.get("ent_score"),
+                "ent_profile": body.get("ent_profile"),
+                "gpa": body.get("gpa"),
+                "school_name": body.get("school_name"),
+                "graduation_year": body.get("graduation_year"),
+                "social_status": body.get("social_status"),
+                "region_of_residence": body.get("region_of_residence"),
+                "city": body.get("city"),
+                "nationality": body.get("nationality"),
+                "achievements": body.get("achievements") or [],
+            }
+
+            # 4. Отправка в Gemini (Глава 5.3.3)
+            ai_result = await ai_service.analyze_application(
+                clean_essay, clean_motivation, structured_context
+            )
 
             # 3b. Plagiarism check для мотивашки (ТЗ Этап 3 / Задача C).
             # Падения embedding-сервиса не должны блокировать сохранение анализа.

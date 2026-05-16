@@ -70,32 +70,88 @@ class AIService:
                     parts.append(part_text)
         return "\n".join(parts).strip()
 
-    async def analyze_application(self, essay_text: str, motivation_text: str) -> AIAnalysisLLMOutput:
+    @staticmethod
+    def _format_structured_context(ctx: dict | None) -> str:
+        """Превращает структурированный контекст заявки в читабельный для LLM блок.
+        Если поля нет — печатаем 'не указано', чтобы LLM не путал отсутствие в payload
+        с отсутствием в анкете."""
+        if not ctx:
+            return "(нет структурированных данных)"
+
+        def fmt(value, default="не указано"):
+            if value is None or value == "":
+                return default
+            return str(value)
+
+        achievements = ctx.get("achievements") or []
+        if achievements:
+            ach_lines = []
+            for a in achievements:
+                parts = [
+                    f"  • {fmt(a.get('title'))} ({fmt(a.get('year'))})",
+                    f"category={fmt(a.get('category'))}",
+                    f"level={fmt(a.get('level'))}",
+                    f"result={fmt(a.get('result'))}",
+                ]
+                if a.get('description'):
+                    parts.append(f"desc={a['description']}")
+                ach_lines.append(", ".join(parts))
+            achievements_block = "\n".join(ach_lines)
+        else:
+            achievements_block = "  (нет заявленных достижений)"
+
+        return (
+            f"- ЕНТ балл (ent_score): {fmt(ctx.get('ent_score'))} / 140\n"
+            f"- Профиль ЕНТ (ent_profile): {fmt(ctx.get('ent_profile'))}\n"
+            f"- GPA: {fmt(ctx.get('gpa'))}\n"
+            f"- Школа: {fmt(ctx.get('school_name'))} (год выпуска {fmt(ctx.get('graduation_year'))})\n"
+            f"- Социальный статус (social_status): {fmt(ctx.get('social_status'), 'NONE')}\n"
+            f"- Регион проживания: {fmt(ctx.get('region_of_residence'))}\n"
+            f"- Город / гражданство: {fmt(ctx.get('city'))} / {fmt(ctx.get('nationality'))}\n"
+            f"- Достижения:\n{achievements_block}\n"
+        )
+
+    async def analyze_application(
+        self,
+        essay_text: str,
+        motivation_text: str,
+        structured_context: dict | None = None,
+    ) -> AIAnalysisLLMOutput:
         """
         Анализирует документы студента, возвращает структурированный JSON со скорингом.
         Расчет `tier` и перепроверка `score` происходят на уровне Python.
+        structured_context приходит из RabbitMQ payload и содержит ent_score / gpa /
+        achievements / social_status — без него LLM ставит нули.
         """
+        context_block = self._format_structured_context(structured_context)
+
         prompt = (
             "You are an AI assistant helping a human reviewer evaluate educational grant applications in Kazakhstan.\n"
             "CRITICAL: This score is a starting point for the human reviewer, NOT a decision. "
             "The reviewer will set their own scores and may override yours.\n\n"
             "Evaluate the applicant based on 5 criteria:\n"
-            "1. ENT_SCORE (0-25)\n"
-            "2. GPA (0-15)\n"
-            "3. ACHIEVEMENTS (0-20)\n"
-            "4. MOTIVATION (0-25)\n"
-            "5. SOCIAL_STATUS (0-15)\n\n"
+            "1. ENT_SCORE (0-25) — out of max 140\n"
+            "2. GPA (0-15) — typical scale up to 5.0 / 4.0\n"
+            "3. ACHIEVEMENTS (0-20) — based on the list of achievements (category/level/result)\n"
+            "4. MOTIVATION (0-25) — quality of essay + motivation letter\n"
+            "5. SOCIAL_STATUS (0-15) — orphan / large family / disability / low income / rural give bonus\n\n"
             "RULES:\n"
             "- Provide `per_criterion_reasoning` with EXACTLY ONE sentence per criterion explaining the score.\n"
-            "- If data is missing (e.g. empty texts), set ALL scores to 0, and explain in `reviewer_support_notes` that data is insufficient.\n\n"
+            "- The structured context block below is AUTHORITATIVE for ENT/GPA/achievements/social_status.\n"
+            "  If a field there says 'не указано' — only THEN treat it as missing and add to `missing_information_flags`.\n"
+            "  If a value is provided (e.g. ent_score=117), use it directly and DO NOT mark as missing.\n"
+            "- MOTIVATION score must reflect the actual quality of essay/motivation text below, not just length.\n\n"
             "FEW-SHOT EXAMPLES:\n"
             "Example 1 (STRONG):\n"
-            "Context: Top student, GPA 4.0, ENT 135, won national Olympiad, orphan.\n"
+            "Context: ent_score=135, gpa=4.0, social_status=ORPHAN, achievements: National Olympiad winner.\n"
             "Output scores: ENT_SCORE: 25, GPA: 15, ACHIEVEMENTS: 20, MOTIVATION: 20, SOCIAL_STATUS: 15. Total Score: 95.\n\n"
-            "Example 2 (WEAK):\n"
-            "Context: Low motivation, GPA 2.1, ENT 60, no achievements mentioned, normal social status.\n"
+            "Example 2 (MEDIUM):\n"
+            "Context: ent_score=117, gpa=3.0, social_status=NONE, achievements: school-level olympiad winner.\n"
+            "Output scores: ENT_SCORE: 18, GPA: 9, ACHIEVEMENTS: 8, MOTIVATION: 15, SOCIAL_STATUS: 0. Total Score: 50.\n\n"
+            "Example 3 (WEAK):\n"
+            "Context: ent_score=60, gpa=2.1, social_status=NONE, achievements: none.\n"
             "Output scores: ENT_SCORE: 10, GPA: 5, ACHIEVEMENTS: 0, MOTIVATION: 10, SOCIAL_STATUS: 0. Total Score: 25.\n\n"
-            "Analyze the following application materials and return ONLY valid JSON with this exact structure:\n"
+            "Return ONLY valid JSON with this exact structure:\n"
             "{{\n"
             '  "summary": "string",\n'
             '  "extracted_achievements": ["string"],\n'
@@ -107,9 +163,10 @@ class AIService:
             '  "per_criterion_scores": {{"ENT_SCORE": 0, "GPA": 0, "ACHIEVEMENTS": 0, "MOTIVATION": 0, "SOCIAL_STATUS": 0}},\n'
             '  "per_criterion_reasoning": {{"ENT_SCORE": "string", "GPA": "string", "ACHIEVEMENTS": "string", "MOTIVATION": "string", "SOCIAL_STATUS": "string"}}\n'
             "}}\n\n"
-            "=== ESSAY / DATA ===\n{essay}\n\n"
+            "=== STRUCTURED APPLICATION CONTEXT (AUTHORITATIVE) ===\n{context}\n"
+            "=== ESSAY ===\n{essay}\n\n"
             "=== MOTIVATION LETTER ===\n{motivation}\n"
-        ).format(essay=essay_text, motivation=motivation_text)
+        ).format(context=context_block, essay=essay_text, motivation=motivation_text)
 
         try:
             model = self._get_model()

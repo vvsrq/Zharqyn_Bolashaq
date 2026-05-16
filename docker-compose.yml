@@ -182,6 +182,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-disabled}"
       GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-disabled}"
+      TG_BOT_USERNAME: "${TG_BOT_USERNAME:-}"
     depends_on:
       postgres:
         condition: service_healthy

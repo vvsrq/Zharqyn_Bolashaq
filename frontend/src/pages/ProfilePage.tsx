@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, User as UserIcon, Shield, IdCard, LayoutDashboard, KeyRound, LogOut } from 'lucide-react';
+import { Mail, User as UserIcon, Shield, IdCard, LayoutDashboard, KeyRound, LogOut, Send } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { authApi } from '@/api/auth';
+import { telegramApi } from '@/api/telegram';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 import { Spinner } from '@/components/ui';
@@ -19,6 +21,20 @@ export function ProfilePage() {
   const { logout } = useAuth();
   const [user, setLocalUser] = useState<User | null>(storedUser);
   const [loading, setLoading] = useState(!storedUser);
+  const [linkingTg, setLinkingTg] = useState(false);
+
+  const handleTelegramLink = async () => {
+    setLinkingTg(true);
+    try {
+      const { data } = await telegramApi.issueLink();
+      window.open(data.deepLinkUrl, '_blank', 'noopener,noreferrer');
+      toast.success('Открываем Telegram — нажмите Start в боте');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Не удалось сгенерировать ссылку');
+    } finally {
+      setLinkingTg(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -128,10 +144,18 @@ export function ProfilePage() {
               <LayoutDashboard className="h-4 w-4" />
               {isAdmin ? 'Перейти в админку' : isReviewer ? 'Перейти в Review' : 'Мой кабинет'}
             </Link>
-            <Link to="/forgot-password" className="btn-secondary justify-start">
+            <Link to="/profile/change-password" className="btn-secondary justify-start">
               <KeyRound className="h-4 w-4" />
               Сменить пароль
             </Link>
+            <button
+              onClick={handleTelegramLink}
+              disabled={linkingTg}
+              className="btn-secondary justify-start text-sky-600 hover:bg-sky-50 hover:text-sky-700"
+            >
+              {linkingTg ? <Spinner /> : <Send className="h-4 w-4" />}
+              Привязать Telegram
+            </button>
             <button
               onClick={logout}
               className="btn-secondary justify-start text-red-600 hover:bg-red-50 hover:text-red-700"
