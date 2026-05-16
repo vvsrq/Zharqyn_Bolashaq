@@ -57,20 +57,28 @@ public class TelegramLinkService {
             throw new IllegalStateException("Не удалось сериализовать telegram link payload", ex);
         }
 
-        redisTemplate.opsForValue().set(REDIS_PREFIX + token, payload, Duration.ofSeconds(ttlSeconds));
+        String key = REDIS_PREFIX + token;
+        redisTemplate.opsForValue().set(key, payload, Duration.ofSeconds(ttlSeconds));
 
         String url = "https://t.me/" + botUsername + "?start=" + token;
-        log.info("Issued telegram link token for {} (TTL={}s)", email, ttlSeconds);
+        log.info("Issued telegram link token for {} key={} TTL={}s", email, key, ttlSeconds);
         return new TelegramLinkResponse(token, url, ttlSeconds);
     }
 
     public Optional<TelegramLinkConsumeResponse> consume(String token) {
         if (token == null || token.isBlank()) {
+            log.warn("Telegram consume: empty token");
             return Optional.empty();
         }
         String key = REDIS_PREFIX + token;
         String json = redisTemplate.opsForValue().get(key);
         if (json == null) {
+            // Если бот в одной среде, а фронт/Redis — в другой, ключ будет отсутствовать.
+            // Логируем явно, чтобы было понятно почему 404.
+            log.warn("Telegram consume: token not found in Redis (key={}). "
+                    + "Возможные причины: токен истёк (TTL={}s), уже использован, "
+                    + "или бот ходит в другую среду чем та, что выписала токен.",
+                    key, ttlSeconds);
             return Optional.empty();
         }
         // одноразовый — удаляем сразу, даже если десериализация упадёт

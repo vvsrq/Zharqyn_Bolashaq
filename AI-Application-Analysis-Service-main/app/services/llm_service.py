@@ -43,7 +43,8 @@ class AIService:
             raise AIServiceConfigurationError("GEMINI_API_KEY is not configured")
 
         genai.configure(api_key=settings.GEMINI_API_KEY)
-        self._model = genai.GenerativeModel("gemini-2.5-flash")
+        self._model = genai.GenerativeModel(settings.GEMINI_MODEL)
+        logger.info("Gemini model initialized: %s", settings.GEMINI_MODEL)
         return self._model
 
     @staticmethod

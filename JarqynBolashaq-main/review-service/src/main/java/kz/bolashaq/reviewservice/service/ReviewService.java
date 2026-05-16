@@ -123,7 +123,10 @@ public class ReviewService {
                     Application application = findApplicationDetailed(assignment.getApplicationId());
                     ReviewAssessment assessment = reviewAssessmentRepository.findByApplicationId(assignment.getApplicationId())
                             .orElse(null);
-                    return ReviewApplicationListItem.from(assignment, application, assessment);
+                    // Подтягиваем документы + AI-снапшот, чтобы UI очереди не показывал «0/0» и «Нет данных ИИ».
+                    List<Document> documents = documentRepository.findByApplicationIdOrderByUploadedAtDesc(assignment.getApplicationId());
+                    Integer aiScoreSnapshot = aiAnalysisSnapshotService.scoreFor(assignment.getApplicationId());
+                    return ReviewApplicationListItem.from(assignment, application, assessment, documents, aiScoreSnapshot);
                 })
                 .toList();
     }

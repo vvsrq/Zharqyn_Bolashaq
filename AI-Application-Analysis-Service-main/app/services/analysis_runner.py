@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
+from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.analysis import AIAnalysisRecord
 from app.services.application_context import (
@@ -26,8 +27,6 @@ from app.services.plagiarism_service import check_motivation, format_warning
 from app.services.text_processor import TextProcessor
 
 logger = logging.getLogger(__name__)
-
-_MODEL_VERSION = "gemini-1.5-flash"
 
 __all__ = ["retry_analysis", "ApplicationNotFoundError"]
 
@@ -46,14 +45,14 @@ async def _save_result(
 
     if existing:
         existing.status = status
-        existing.model_version = _MODEL_VERSION
+        existing.model_version = settings.GEMINI_MODEL
         existing.structured_output = structured_output
         record = existing
     else:
         record = AIAnalysisRecord(
             application_id=application_id,
             structured_output=structured_output,
-            model_version=_MODEL_VERSION,
+            model_version=settings.GEMINI_MODEL,
             status=status,
         )
         db.add(record)

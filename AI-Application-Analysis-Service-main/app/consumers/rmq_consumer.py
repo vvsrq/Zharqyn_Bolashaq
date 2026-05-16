@@ -104,7 +104,7 @@ async def process_message(message: IncomingMessage):
                     db=db,
                     application_id=application_id,
                     structured_output=ai_result.model_dump(),
-                    model_version="gemini-1.5-flash",
+                    model_version=settings.GEMINI_MODEL,
                     status="SUCCESS",
                 )
 
@@ -119,7 +119,7 @@ async def process_message(message: IncomingMessage):
                         await _save_result(
                             db=db,
                             application_id=application_id,
-                            model_version="gemini-1.5-flash",
+                            model_version=settings.GEMINI_MODEL,
                             status="FAILED",
                         )
                 except Exception as db_error:
