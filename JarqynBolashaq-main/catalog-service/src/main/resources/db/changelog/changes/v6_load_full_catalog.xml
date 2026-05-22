@@ -11,6 +11,9 @@
         CSV-файлы лежат в resources/db/changelog/data/, сгенерированы
         скриптом scripts/seed_catalog/fetch_epvo.py.
         Перезаписывает старый seed (v4) — UUID-ы стабильны (uuid5).
+        Маппинг: CSV-колонки name_ru/program_name_ru пишутся напрямую
+        в существующие legacy-колонки name/program_name (название «_ru»
+        в CSV нужно лишь чтобы было симметрично с _kz/_en).
     -->
     <changeSet id="6" author="catalog">
         <sql>DELETE FROM programs;</sql>
@@ -21,37 +24,32 @@
                   separator=","
                   quotchar="&quot;"
                   encoding="UTF-8">
-            <column name="id"      type="UUID"/>
-            <column name="name_ru" header="name_ru" type="STRING"/>
+            <column name="id"      header="id"      type="UUID"/>
+            <column name="name"    header="name_ru" type="STRING"/>
             <column name="name_kz" header="name_kz" type="STRING"/>
             <column name="name_en" header="name_en" type="STRING"/>
-            <column name="city"    type="STRING"/>
-            <column name="region"  type="STRING"/>
-            <column name="epvo_id" type="NUMERIC"/>
+            <column name="city"    header="city"    type="STRING"/>
+            <column name="region"  header="region"  type="STRING"/>
+            <column name="epvo_id" header="epvo_id" type="NUMERIC"/>
         </loadData>
-
-        <!-- Map name_ru -> name (the legacy column kept for backward compat). -->
-        <sql>UPDATE universities SET name = name_ru WHERE name IS NULL;</sql>
 
         <loadData file="db/changelog/data/programs.csv"
                   tableName="programs"
                   separator=","
                   quotchar="&quot;"
                   encoding="UTF-8">
-            <column name="id"               type="UUID"/>
-            <column name="university_id"    type="UUID"/>
-            <column name="program_code"     type="STRING"/>
-            <column name="program_name_ru"  type="STRING"/>
-            <column name="program_name_kz"  type="STRING"/>
-            <column name="program_name_en"  type="STRING"/>
-            <column name="degree"           type="STRING"/>
-            <column name="duration"         type="STRING"/>
-            <column name="languages"        type="STRING"/>
-            <column name="accredited"       type="BOOLEAN"/>
-            <column name="ent_profile"      type="STRING"/>
+            <column name="id"               header="id"               type="UUID"/>
+            <column name="university_id"    header="university_id"    type="UUID"/>
+            <column name="program_code"     header="program_code"     type="STRING"/>
+            <column name="program_name"     header="program_name_ru"  type="STRING"/>
+            <column name="program_name_kz"  header="program_name_kz"  type="STRING"/>
+            <column name="program_name_en"  header="program_name_en"  type="STRING"/>
+            <column name="degree"           header="degree"           type="STRING"/>
+            <column name="duration"         header="duration"         type="STRING"/>
+            <column name="languages"        header="languages"        type="STRING"/>
+            <column name="accredited"       header="accredited"       type="BOOLEAN"/>
+            <column name="ent_profile"      header="ent_profile"      type="STRING"/>
         </loadData>
-
-        <sql>UPDATE programs SET program_name = program_name_ru WHERE program_name IS NULL;</sql>
     </changeSet>
 
 </databaseChangeLog>
