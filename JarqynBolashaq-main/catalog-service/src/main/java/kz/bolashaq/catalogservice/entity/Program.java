@@ -32,6 +32,15 @@ public class Program {
     @Column(name = "program_name", nullable = false)
     private String programName;
 
+    @Column(name = "program_name_kz")
+    private String programNameKz;
+
+    @Column(name = "program_name_en")
+    private String programNameEn;
+
+    @Column(name = "accredited", nullable = false)
+    private boolean accredited;
+
     @Column(name = "degree", nullable = false)
     private String degree;
 
