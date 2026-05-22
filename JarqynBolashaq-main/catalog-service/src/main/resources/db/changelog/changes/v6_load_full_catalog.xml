@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!--
+        Полная перезагрузка каталога из официального EPVO-реестра
+        (epvo.kz, API /api/epvo-app/external/s/ohpe-passport/*).
+        CSV-файлы лежат в resources/db/changelog/data/, сгенерированы
+        скриптом scripts/seed_catalog/fetch_epvo.py.
+        Перезаписывает старый seed (v4) — UUID-ы стабильны (uuid5).
+    -->
+    <changeSet id="6" author="catalog">
+        <sql>DELETE FROM programs;</sql>
+        <sql>DELETE FROM universities;</sql>
+
+        <loadData file="db/changelog/data/universities.csv"
+                  tableName="universities"
+                  separator=","
+                  quotchar="&quot;"
+                  encoding="UTF-8">
+            <column name="id"      type="UUID"/>
+            <column name="name_ru" header="name_ru" type="STRING"/>
+            <column name="name_kz" header="name_kz" type="STRING"/>
+            <column name="name_en" header="name_en" type="STRING"/>
+            <column name="city"    type="STRING"/>
+            <column name="region"  type="STRING"/>
+            <column name="epvo_id" type="NUMERIC"/>
+        </loadData>
+
+        <!-- Map name_ru -> name (the legacy column kept for backward compat). -->
+        <sql>UPDATE universities SET name = name_ru WHERE name IS NULL;</sql>
+
+        <loadData file="db/changelog/data/programs.csv"
+                  tableName="programs"
+                  separator=","
+                  quotchar="&quot;"
+                  encoding="UTF-8">
+            <column name="id"               type="UUID"/>
+            <column name="university_id"    type="UUID"/>
+            <column name="program_code"     type="STRING"/>
+            <column name="program_name_ru"  type="STRING"/>
+            <column name="program_name_kz"  type="STRING"/>
+            <column name="program_name_en"  type="STRING"/>
+            <column name="degree"           type="STRING"/>
+            <column name="duration"         type="STRING"/>
+            <column name="languages"        type="STRING"/>
+            <column name="accredited"       type="BOOLEAN"/>
+            <column name="ent_profile"      type="STRING"/>
+        </loadData>
+
+        <sql>UPDATE programs SET program_name = program_name_ru WHERE program_name IS NULL;</sql>
+    </changeSet>
+
+</databaseChangeLog>
