@@ -60,7 +60,13 @@ public class CatalogService {
                 ? universityRepository.findByRegionIgnoreCase(region)
                 : universityRepository.findAll();
         return universities.stream()
-                .map(u -> new UniversityResponse(u.getId().toString(), u.getName(), u.getCity(), u.getRegion()))
+                .map(u -> new UniversityResponse(
+                        u.getId().toString(),
+                        u.getName(),
+                        u.getNameKz(),
+                        u.getNameEn(),
+                        u.getCity(),
+                        u.getRegion()))
                 .toList();
     }
 
@@ -89,13 +95,18 @@ public class CatalogService {
                 p.getId().toString(),
                 u.getId().toString(),
                 u.getName(),
+                u.getNameKz(),
+                u.getNameEn(),
                 u.getCity(),
                 p.getProgramCode(),
                 p.getProgramName(),
+                p.getProgramNameKz(),
+                p.getProgramNameEn(),
                 p.getDegree(),
                 p.getDuration(),
                 u.getRegion(),
                 p.getLanguages(),
+                p.isAccredited(),
                 p.getGrantCount(),
                 p.getPassingScore()
         );

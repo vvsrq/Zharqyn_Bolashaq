@@ -9,5 +9,7 @@
     <include file="db/changelog/changes/v2_drop_ent_profile.sql"/>
     <include file="db/changelog/changes/v3_add_ent_profile.sql"/>
     <include file="db/changelog/changes/v4_seed_catalog.sql"/>
+    <include file="db/changelog/changes/v5_extend_catalog_schema.sql"/>
+    <include file="db/changelog/changes/v6_load_full_catalog.xml"/>
 
 </databaseChangeLog>
