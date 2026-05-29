@@ -216,16 +216,20 @@ spring:
   kafka:
     bootstrap-servers: localhost:9092
   mail:
-    host: smtp.gmail.com
+    host: smtp.resend.com
     port: 587
-    username: "${SPRING_MAIL_USERNAME}"
-    password: "${SPRING_MAIL_PASSWORD}"
+    username: resend                           # литерал, требование Resend SMTP
+    password: "${SPRING_MAIL_PASSWORD}"        # API key из Resend (re_...)
   datasource:
     url: jdbc:postgresql://...supabase.com:6543/postgres  # только для email lookup
   data:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
+
+app:
+  mail:
+    from: "${APP_MAIL_FROM}"                   # no-reply@<verified-domain> в Resend
 ```
 
 ---

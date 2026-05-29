@@ -21,9 +21,9 @@ spring:
         spring.json.value.default.type: kz.bolashaq.notificationservice.dto.NotificationEvent
 
   mail:
-    host: smtp.gmail.com
-    port : 587
-    username: "${SPRING_MAIL_USERNAME}"
+    host: smtp.resend.com
+    port: 587
+    username: resend
     password: "${SPRING_MAIL_PASSWORD}"
 
     properties:
@@ -46,6 +46,10 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
+
+app:
+  mail:
+    from: "${APP_MAIL_FROM}"
 logging:
   pattern:
     console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%c{1}]){cyan} : %msg%n"
