@@ -3,6 +3,9 @@ from aiogram.types import Message
 from aiogram.filters import Command
 
 from app.services.backend_client import get_user_applications
+from app.config import settings
+
+BASE_URL=settings.BASE_URL
 
 router = Router(name="status_router")
 
@@ -51,7 +54,7 @@ async def cmd_status(message: Message, linked_user_id: str | None):
             f"ID: <code>{app_id}</code>\n"
             f"Программа: {html.quote(program)}\n"
             f"Статус: {status_emoji} <b>{status}</b>\n"
-            f"└ <a href='https://your-domain.kz/profile/applications/{app_id}'>Открыть на сайте</a>\n\n"
+            f"└ <a href='{BASE_URL}/profile/applications/{app_id}'>Открыть на сайте</a>\n\n"
         )
 
     await message.answer(response_text, disable_web_page_preview=True)

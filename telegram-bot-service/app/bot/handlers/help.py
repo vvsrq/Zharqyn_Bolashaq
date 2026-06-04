@@ -2,6 +2,10 @@ from aiogram import Router
 from aiogram.types import Message
 from aiogram.filters import Command
 
+from app.config import settings
+
+BASE_URL=settings.BASE_URL
+
 router = Router(name="help_router")
 
 @router.message(Command("help"))
@@ -13,6 +17,6 @@ async def cmd_help(message: Message):
         "🔹 /status — посмотреть статусы текущих заявок\n"
         "🔹 /career — пройти быстрый профориентационный тест с ИИ\n"
         "🔹 /help — показать это сообщение\n\n"
-        "🌐 <a href='https://your-domain.kz'>Перейти на официальный сайт</a>"
+        f"🌐 <a href='{BASE_URL}'>Перейти на официальный сайт</a>"
     )
     await message.answer(text, disable_web_page_preview=True)

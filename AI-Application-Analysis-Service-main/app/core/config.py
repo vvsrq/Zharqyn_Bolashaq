@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # Free tier: gemini-2.5-flash = 20 req/day, gemini-2.0-flash / gemini-1.5-flash = 1500 req/day.
     # Не трогаем по умолчанию — кто хочет качество 2.5, держит её; кто упёрся в квоту,
     # ставит в .env: GEMINI_MODEL=gemini-2.0-flash.
-    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_MODEL: str = "gemini-3-flash-preview"
 
     # Shared-secret для запросов от Java gateway/admin-service.
     # Проверяется в /api/v1/admin/ai/**. Если не задан — middleware

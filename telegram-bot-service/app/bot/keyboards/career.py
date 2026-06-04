@@ -1,4 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from app.config import settings
+
+BASE_URL=settings.BASE_URL
 
 def get_interests_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💻 Технологии и IT", callback_data="ans_tech")],[InlineKeyboardButton(text="👥 Общение и помощь людям", callback_data="ans_people")],[InlineKeyboardButton(text="🎨 Творчество и дизайн", callback_data="ans_art")],[InlineKeyboardButton(text="🔬 Наука и исследования", callback_data="ans_science")]
@@ -22,6 +25,6 @@ def get_final_web_kb() -> InlineKeyboardMarkup:
     # Кнопка для перехода на сайт после получения результата
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
             text="🌐 Перейти на сайт для подачи заявки", 
-            url="https://your-domain.kz/career/results?source=tg"
+            url=f"{BASE_URL}/career/results?source=tg"
         )]
     ])

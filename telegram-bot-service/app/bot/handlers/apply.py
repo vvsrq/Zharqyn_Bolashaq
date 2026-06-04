@@ -5,6 +5,9 @@ from aiogram.fsm.context import FSMContext
 
 from app.bot.states.apply import ApplyWizard
 from app.services.backend_client import get_user_applications, create_draft_application
+from app.config import settings
+
+BASE_URL=settings.BASE_URL
 
 router = Router(name="apply_router")
 
@@ -31,7 +34,7 @@ async def cmd_apply(message: Message, state: FSMContext, linked_user_id: str | N
                 "📝 <b>У вас уже есть незаконченная заявка (черновик)!</b>\n\n"
                 f"Вам не нужно начинать заново. Пожалуйста, перейдите на сайт, "
                 f"чтобы загрузить необходимые документы и отправить её:\n\n"
-                f"👉 <a href='https://your-domain.kz/applications/{draft_id}/edit'>Продолжить заполнение заявки</a>",
+                f"👉 <a href='{BASE_URL}/applications/{draft_id}/edit'>Продолжить заполнение заявки</a>",
                 disable_web_page_preview=True
             )
             return
@@ -92,7 +95,7 @@ async def process_gpa(message: Message, state: FSMContext, linked_user_id: str |
             "Вы отлично начали. Теперь вам осталось самое главное — загрузить мотивационное "
             "письмо и сканы документов.\n\n"
             f"💻 Откройте сайт с компьютера и завершите подачу:\n"
-            f"👉 <a href='https://your-domain.kz/applications/{app_id}/edit'>Перейти к заявке #{app_id}</a>",
+            f"👉 <a href='{BASE_URL}/applications/{app_id}/edit'>Перейти к заявке #{app_id}</a>",
             disable_web_page_preview=True
         )
     else:
