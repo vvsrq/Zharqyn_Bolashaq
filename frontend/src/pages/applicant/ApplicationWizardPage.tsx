@@ -480,7 +480,7 @@ function EducationStep({ application, onDraftChange }: any) {
         </div>
         
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-4) *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-5) *</label>
           <input 
             type="number" 
             value={form.gpa} 
@@ -488,7 +488,7 @@ function EducationStep({ application, onDraftChange }: any) {
               const val = e.target.value;
               if (val === '') { update('gpa', ''); return; }
               const num = parseFloat(val);
-              update('gpa', num > 4 ? '4' : val);
+              update('gpa', num > 5 ? '5' : val);
             }} 
             className="input-field" 
             step={0.1} 
