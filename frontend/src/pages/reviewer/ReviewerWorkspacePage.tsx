@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { reviewApi } from '@/api/review';
 import { documentsApi } from '@/api/documents';
+import { useDocumentUrl } from '@/hooks/useDocumentUrl';
+import { DocumentPreviewItem } from '@/components/review/DocumentPreviewItem';
 import { AiAnalysisCard } from '@/components/review/AiAnalysisCard';
 import { PageLoader, Spinner } from '@/components/ui';
 import type { ReviewWorkspace, ReviewRecommendation } from '@/types';
-import { DOCUMENT_TYPE_LABELS, DOCUMENT_VERIFICATION_COLORS, DOCUMENT_VERIFICATION_LABELS, SOCIAL_STATUS_LABELS } from '@/utils/helpers';
+import { SOCIAL_STATUS_LABELS } from '@/utils/helpers';
 import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -196,25 +198,13 @@ export function ReviewerWorkspacePage() {
         {/* КОЛОНКА 2: DOCUMENTS (Файлы) */}
         <div id="data-documents" className="lg:col-span-4 space-y-6">
           {workspace.documents.map(doc => (
-            <div key={doc.id} className="card border-brand-100">
-              <p className="font-medium text-sm mb-1">{DOCUMENT_TYPE_LABELS[doc.type]}</p>
-              <div className="bg-surface-100 rounded-lg h-64 mb-3 flex items-center justify-center overflow-hidden border">
-                {doc.url.toLowerCase().endsWith('.pdf') ? (
-                  <iframe src={doc.url} className="w-full h-full" />
-                ) : (
-                  <img src={doc.url} alt="document" className="object-cover max-h-full" />
-                )}
-              </div>
-              
-              <div className="flex gap-2">
-                <button onClick={() => handleVerifyDocument(doc.id, 'APPROVED')} className="btn-primary py-2 px-3 text-xs flex-1 bg-emerald-600 hover:bg-emerald-700">Одобрить</button>
-                <button onClick={() => {
-                  const c = prompt('Причина отклонения документа?');
-                  if (c) handleVerifyDocument(doc.id, 'REJECTED', c);
-                }} className="btn-danger py-2 px-3 text-xs flex-1">Отклонить</button>
-              </div>
-              <p className="text-xs text-center mt-2 font-medium">Статус: <span className={DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']}>{DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}</span></p>
-            </div>
+            <DocumentPreviewItem
+              key={doc.id}
+              doc={doc}
+              applicationId={app.id}
+              onApprove={(docId) => handleVerifyDocument(docId, 'APPROVED')}
+              onReject={(docId, comment) => handleVerifyDocument(docId, 'REJECTED', comment)}
+            />
           ))}
           {workspace.documents.length === 0 && <p className="text-sm text-surface-500">Нет загруженных документов.</p>}
         </div>
