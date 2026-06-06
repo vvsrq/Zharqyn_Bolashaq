@@ -168,7 +168,7 @@ export function ReviewerWorkspacePage() {
           <div id="data-narrative" className="card transition-all duration-500">
             <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Эссе и мотивация</h3>
             <div className="space-y-3">
-              
+                //
               <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
                   Эссе кандидата
