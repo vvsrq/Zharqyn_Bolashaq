@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { applicationsApi } from '@/api/applications';
 import { documentsApi } from '@/api/documents';
@@ -137,7 +137,7 @@ export function ApplicationWizardPage() {
   const isDirty = Object.keys(dirtyDrafts).length > 0;
 
   useEffect(() => {
-    loadApplication();
+    loadApplication(true);
   }, [id]);
 
   const handleDraftChange = (section: string, payload: any) => {
@@ -173,12 +173,15 @@ export function ApplicationWizardPage() {
     }
   };
 
-  const loadApplication = async () => {
+  const loadApplication = async (isFirstLoad = false) => {
     if (!id) return;
     try {
       const { data } = await applicationsApi.getApplicationById(id);
       setApplication(data);
-      setStep(resolveInitialStep(data));
+      
+      if (isFirstLoad) {
+        setStep(resolveInitialStep(data));
+      }
     } catch {
       toast.error('Не удалось загрузить заявку');
       navigate('/dashboard');
@@ -265,7 +268,7 @@ export function ApplicationWizardPage() {
               Далее <ChevronRight className="h-4 w-4" />
             </button>
           ) : (
-            <SubmitButton applicationId={application.id} />
+            <SubmitButton application={application} />
           )}
         </div>
       </div>
@@ -534,15 +537,21 @@ function EducationStep({ application, onDraftChange }: any) {
 function AchievementsStep({ application, onDraftChange }: any) {
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [loadingDocuments, setLoadingDocuments] = useState(true);
-  const [evidenceFiles, setEvidenceFiles] = useState<Record<string, File | null>>({});
   const [uploadingAchievementId, setUploadingAchievementId] = useState<string | null>(null);
   
-  // ИЗМЕНЕНИЕ 4: По умолчанию массив пустой []
-  const [achievements, setAchievements] = useState<AchievementDraft[]>(
+   const [achievements, setAchievements] = useState<AchievementDraft[]>(
     application.achievements?.length
       ? application.achievements.map(mapAchievementToDraft)
       : [] 
   );
+
+  useEffect(() => {
+    setAchievements(
+      application.achievements?.length
+        ? application.achievements.map(mapAchievementToDraft)
+        : []
+    );
+  }, [application.achievements]);
 
   useEffect(() => {
     loadDocuments();
@@ -617,7 +626,6 @@ function AchievementsStep({ application, onDraftChange }: any) {
 
     setAchievements((prev) => {
       const next = prev.filter((_, idx) => idx !== index);
-      // ИЗМЕНЕНИЕ 4: Полностью удаляем, больше не подставляем пустышку
       notifyParent(next); 
       return next;
     });
@@ -628,30 +636,25 @@ function AchievementsStep({ application, onDraftChange }: any) {
     return documents.filter((doc) => doc.achievementId === achievementId);
   };
 
-  const handleEvidenceFileChange = (achievementId: string, file: File | null) => {
-    setEvidenceFiles((prev) => ({ ...prev, [achievementId]: file }));
-  };
+  const handleDirectEvidenceUpload = async (e: React.ChangeEvent<HTMLInputElement>, achievement: AchievementDraft) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  const handleEvidenceUpload = async (achievement: AchievementDraft) => {
     if (!achievement.id) {
       toast.error('Сначала сохраните изменения (кнопка внизу экрана), затем прикрепите подтверждение');
       return;
     }
-    const file = evidenceFiles[achievement.id];
-    if (!file) {
-      toast.error('Сначала выберите файл подтверждения');
-      return;
-    }
+
     setUploadingAchievementId(achievement.id);
     try {
       await documentsApi.uploadDocument(application.id, 'ACHIEVEMENT_EVIDENCE', file, achievement.id);
-      setEvidenceFiles((prev) => ({ ...prev, [achievement.id!]: null }));
       await loadDocuments();
       toast.success('Подтверждение достижения загружено');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Не удалось загрузить подтверждение');
     } finally {
       setUploadingAchievementId(null);
+      e.target.value = ''; 
     }
   };
 
@@ -709,7 +712,6 @@ function AchievementsStep({ application, onDraftChange }: any) {
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-surface-600">Год</label>
-                {/* ИЗМЕНЕНИЕ 3: Только цифры, макс 4 символа */}
                 <input 
                   type="text" 
                   value={achievement.year} 
@@ -780,11 +782,17 @@ function AchievementsStep({ application, onDraftChange }: any) {
                     <p className="text-sm text-surface-400">Документы пока не загружены.</p>
                   )}
 
-                  <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-                    <input type="file" onChange={(e) => handleEvidenceFileChange(achievement.id!, e.target.files?.[0] ?? null)} className="input-field cursor-pointer text-sm" />
-                    <button type="button" onClick={() => handleEvidenceUpload(achievement)} disabled={uploadingAchievementId === achievement.id} className="btn-secondary justify-center">
-                      {uploadingAchievementId === achievement.id ? <Spinner /> : 'Загрузить подтверждение'}
-                    </button>
+                  <div className="mt-4">
+                    <label className="btn-secondary cursor-pointer relative overflow-hidden inline-flex items-center gap-2">
+                      {uploadingAchievementId === achievement.id ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
+                      <span>{uploadingAchievementId === achievement.id ? 'Загрузка...' : 'Загрузить файл'}</span>
+                      <input 
+                        type="file" 
+                        className="absolute inset-0 opacity-0 cursor-pointer hidden" 
+                        onChange={(e) => handleDirectEvidenceUpload(e, achievement)}
+                        disabled={uploadingAchievementId === achievement.id}
+                      />
+                    </label>
                   </div>
                 </>
               ) : (
@@ -861,44 +869,76 @@ function NarrativeStep({ application, onDraftChange }: any) {
 }
 
 // ==================== Step 5: Preferences ====================
-function PreferencesStep({
-  application,
-  onDraftChange
-}: any) {
+function PreferencesStep({ application, onDraftChange }: any) {
   const [preferences, setPreferences] = useState<Preference[]>(
     application.preferences?.length
       ? application.preferences
       : [{ priority: 1, regionId: '', universityId: '', programId: '' }]
   );
 
-  useEffect(() => {
-    setPreferences(application.preferences?.length ? application.preferences : [{ priority: 1, regionId: '', universityId: '', programId: '' }]);
-  }, [application.preferences]);
   const [regions, setRegions] = useState<string[]>([]);
-  const[universities, setUniversities] = useState<University[]>([]);
-  const [programs, setPrograms] = useState<Program[]>([]);
+  const [universitiesByRegion, setUniversitiesByRegion] = useState<Record<string, University[]>>({});
+  const [allPrograms, setAllPrograms] = useState<Program[]>([]);
 
   useEffect(() => {
     catalogApi.getRegions().then((r) => setRegions(r.data));
-    catalogApi.getUniversities().then((r) => setUniversities(r.data));
-    catalogApi.getPrograms({ limit: 200 }).then((r) => setPrograms(r.data.content));
-  },[]);
+    catalogApi.getPrograms({ limit: 10000 }).then((r) => setAllPrograms(r.data.content));
+    
+    if (application.preferences?.length) {
+      application.preferences.forEach((pref: Preference) => {
+        if (pref.regionId) loadUniversitiesForRegion(pref.regionId);
+      });
+    }
+  }, []);
+
+  const loadUniversitiesForRegion = async (region: string) => {
+    if (!region || universitiesByRegion[region]) return; // Уже загружено
+
+    try {
+      const { data } = await catalogApi.getUniversities(region);
+      setUniversitiesByRegion(prev => ({ ...prev, [region]: data }));
+    } catch {
+      toast.error(`Не удалось загрузить ВУЗы для региона ${region}`);
+    }
+  };
+
   const notifyParent = (next: Preference[]) => onDraftChange('preferences', next);
 
   const addPreference = () => {
     if (preferences.length >= 4) return toast.error('Максимум 4 приоритета');
-    setPreferences((prev) => { const next = [...prev, { priority: prev.length + 1, regionId: '', universityId: '', programId: '' }]; notifyParent(next); return next; });
+    setPreferences((prev) => {
+      const next = [...prev, { priority: prev.length + 1, regionId: '', universityId: '', programId: '' }];
+      notifyParent(next);
+      return next;
+    });
   };
 
   const removePreference = (idx: number) => {
-    setPreferences((prev) => { const next = prev.filter((_, i) => i !== idx).map((p, i) => ({ ...p, priority: i + 1 })); notifyParent(next); return next; });
+    setPreferences((prev) => {
+      const next = prev.filter((_, i) => i !== idx).map((p, i) => ({ ...p, priority: i + 1 }));
+      notifyParent(next);
+      return next;
+    });
   };
 
   const updatePref = (idx: number, field: keyof Preference, value: string) => {
-    setPreferences((prev) => { const next = [...prev]; (next[idx] as any)[field] = value; notifyParent(next); return next; });
-  };
+    setPreferences((prev) => {
+      const next = [...prev];
+      const updatedPref = { ...next[idx], [field]: value };
 
-  
+      if (field === 'regionId') {
+        updatedPref.universityId = '';
+        updatedPref.programId = '';
+        loadUniversitiesForRegion(value);
+      } else if (field === 'universityId') {
+        updatedPref.programId = '';
+      }
+
+      next[idx] = updatedPref;
+      notifyParent(next);
+      return next;
+    });
+  };
 
   return (
     <div>
@@ -908,82 +948,77 @@ function PreferencesStep({
       </p>
 
       <div className="space-y-4">
-        {preferences.map((pref, idx) => (
-          <div
-            key={idx}
-            className="rounded-xl border border-surface-200 bg-surface-50/50 p-5"
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-semibold text-brand-600">
-                Приоритет #{pref.priority}
-              </span>
-              {preferences.length > 1 && (
-                <button onClick={() => removePreference(idx)} className="text-red-400 hover:text-red-600">
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Регион</label>
-                <select
-                  value={pref.regionId}
-                  onChange={(e) => updatePref(idx, 'regionId', e.target.value)}
-                  className="input-field text-sm"
-                >
-                  <option value="">Все регионы</option>
-                  {regions.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
+        {preferences.map((pref, idx) => {
+          const availableUniversities = pref.regionId ? (universitiesByRegion[pref.regionId] || []) : [];
+          const availablePrograms = pref.universityId 
+            ? allPrograms.filter(p => p.universityId === pref.universityId) 
+            : [];
+
+          return (
+            <div key={idx} className="rounded-xl border border-surface-200 bg-surface-50/50 p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <span className="text-sm font-semibold text-brand-600">
+                  Приоритет #{pref.priority}
+                </span>
+                {preferences.length > 1 && (
+                  <button onClick={() => removePreference(idx)} className="text-red-400 hover:text-red-600">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">ВУЗ</label>
-                <select
-                  value={pref.universityId}
-                  onChange={(e) => updatePref(idx, 'universityId', e.target.value)}
-                  className="input-field text-sm"
-                >
-                  <option value="">Выберите вуз</option>
-                  {universities
-                    .filter((u) => !pref.regionId || u.region === pref.regionId)
-                    .map((u) => (
-                      <option key={u.id} value={u.id}>{u.name}</option>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {/* РЕГИОН */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-surface-600">Регион</label>
+                  <select
+                    value={pref.regionId}
+                    onChange={(e) => updatePref(idx, 'regionId', e.target.value)}
+                    className="input-field text-sm"
+                  >
+                    <option value="">Выберите регион</option>
+                    {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </div>
+
+                {/* ВУЗ */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-surface-600">ВУЗ</label>
+                  <select
+                    value={pref.universityId}
+                    onChange={(e) => updatePref(idx, 'universityId', e.target.value)}
+                    disabled={!pref.regionId}
+                    className="input-field text-sm disabled:bg-surface-100 disabled:opacity-50"
+                  >
+                    <option value="">{pref.regionId ? 'Выберите вуз' : 'Сначала выберите регион'}</option>
+                    {availableUniversities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                  </select>
+                </div>
+
+                {/* ПРОГРАММА */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-surface-600">Программа</label>
+                  <select
+                    value={pref.programId}
+                    onChange={(e) => updatePref(idx, 'programId', e.target.value)}
+                    disabled={!pref.universityId}
+                    className="input-field text-sm disabled:bg-surface-100 disabled:opacity-50"
+                  >
+                    <option value="">{pref.universityId ? 'Выберите программу' : 'Сначала выберите ВУЗ'}</option>
+                    {availablePrograms.map((p) => (
+                      <option key={p.id} value={p.id}>{p.programName} ({p.programCode})</option>
                     ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Программа</label>
-                <select
-                  value={pref.programId}
-                  onChange={(e) => updatePref(idx, 'programId', e.target.value)}
-                  className="input-field text-sm"
-                >
-                  <option value="">Выберите программу</option>
-                  {programs
-                    .filter((p) => !pref.universityId || p.universityId === pref.universityId)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.programName} ({p.programCode})
-                      </option>
-                    ))}
-                </select>
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-4 flex items-center justify-between">
-        <button
-          onClick={addPreference}
-          disabled={preferences.length >= 4}
-          className="btn-ghost text-brand-600 disabled:opacity-30"
-        >
-          <Plus className="h-4 w-4" />
-          Добавить приоритет
+        <button onClick={addPreference} disabled={preferences.length >= 4} className="btn-ghost text-brand-600 disabled:opacity-30">
+          <Plus className="h-4 w-4" /> Добавить приоритет
         </button>
-        
       </div>
     </div>
   );
@@ -992,12 +1027,16 @@ function PreferencesStep({
 // ==================== Step 6: Documents ====================
 function DocumentsStep({ application }: { application: Application }) {
   const applicationId = application.id;
-  const[documents, setDocuments] = useState<ApplicationDocument[]>([]);
+  const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [loading, setLoading] = useState(true);
-  const [addingType, setAddingType] = useState<DocumentType | ''>('');
-  const[selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingType, setUploadingType] = useState<string | null>(null);
+
+  const MANDATORY_DOCS = [
+    { type: 'ID_CARD', title: 'Удостоверение личности' },
+    { type: 'CERTIFICATE', title: 'Аттестат / Диплом' },
+    { type: 'ENT_RESULT', title: 'Сертификат ЕНТ' },
+    { type: 'TRANSCRIPT', title: 'Транскрипт (при наличии)' }
+  ];
 
   useEffect(() => {
     loadDocs();
@@ -1014,25 +1053,20 @@ function DocumentsStep({ application }: { application: Application }) {
     }
   };
 
-  const handleAdd = async () => {
-    if (!addingType || !selectedFile) {
-      toast.error('Выберите тип документа и файл');
-      return;
-    }
-    setSubmitting(true);
+  const handleUploadDirectly = async (e: React.ChangeEvent<HTMLInputElement>, type: DocumentType) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingType(type);
     try {
-      await documentsApi.uploadDocument(applicationId, addingType as DocumentType, selectedFile);
-      toast.success('Документ добавлен');
-      setAddingType('');
-      setSelectedFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      loadDocs();
+      await documentsApi.uploadDocument(applicationId, type, file);
+      toast.success('Документ успешно загружен');
+      await loadDocs();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Ошибка добавления документа');
+      toast.error(err?.response?.data?.message || 'Ошибка загрузки документа');
     } finally {
-      setSubmitting(false);
+      setUploadingType(null);
+      e.target.value = ''; 
     }
   };
 
@@ -1040,7 +1074,7 @@ function DocumentsStep({ application }: { application: Application }) {
     try {
       await documentsApi.deleteDocument(applicationId, docId);
       toast.success('Документ удалён');
-      loadDocs();
+      await loadDocs();
     } catch {
       toast.error('Ошибка удаления');
     }
@@ -1048,11 +1082,7 @@ function DocumentsStep({ application }: { application: Application }) {
 
   const handleDownload = async (doc: ApplicationDocument) => {
     try {
-      if (/^https?:\/\//i.test(doc.url)) {
-        window.open(doc.url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-
+      if (/^https?:\/\//i.test(doc.url)) return window.open(doc.url, '_blank', 'noopener,noreferrer');
       const { data } = await documentsApi.downloadDocument(applicationId, doc.id);
       downloadBlob(data, doc.fileName);
     } catch {
@@ -1062,161 +1092,59 @@ function DocumentsStep({ application }: { application: Application }) {
 
   if (loading) return <div className="py-12 text-center"><Spinner className="mx-auto h-8 w-8 text-brand-600" /></div>;
 
-  const generalDocuments = documents.filter((doc) => !doc.achievementId);
-  const achievementDocuments = documents.filter((doc) => doc.achievementId);
-  const achievementTitles = new Map(
-    (application.achievements ||[])
-      .filter((achievement) => achievement.id)
-      .map((achievement) =>[achievement.id as string, achievement.title])
-  );
-
   return (
     <div>
-      <h2 className="mb-2 font-display text-2xl text-surface-800">Документы</h2>
+      <h2 className="mb-2 font-display text-2xl text-surface-800">Обязательные документы</h2>
       <p className="mb-6 text-sm text-surface-500">
-        Здесь загружаются основные документы заявки. Подтверждения олимпиад,
-        соревнований, волонтёрства и других достижений прикрепляются на шаге
-        «Достижения».
+        Пожалуйста, загрузите сканированные копии или качественные фотографии следующих документов.
+        Без них заявку отправить нельзя.
       </p>
 
-      {/* Existing docs */}
-      {generalDocuments.length > 0 && (
-        <div className="mb-6 space-y-3">
-          {generalDocuments.map((doc) => (
-            <div
-              key={doc.id}
-              className="flex items-center justify-between rounded-xl border border-surface-200 bg-surface-50/50 px-5 py-4"
-            >
-                <div>
-                  <p className="text-sm font-medium text-surface-800">{doc.fileName}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <p className="text-xs text-surface-500">
-                      {DOCUMENT_TYPE_LABELS[doc.type]}
-                    </p>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']
-                      }`}
-                    >
-                      {DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}
+      <div className="space-y-4">
+        {MANDATORY_DOCS.map((mandatorySlot) => {
+          const uploadedDoc = documents.find(d => d.type === mandatorySlot.type);
+
+          return (
+            <div key={mandatorySlot.type} className="rounded-xl border border-surface-200 bg-surface-50/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="font-semibold text-surface-800">{mandatorySlot.title} <span className="text-red-500">*</span></p>
+                {uploadedDoc ? (
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="text-sm text-surface-600">{uploadedDoc.fileName}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${DOCUMENT_VERIFICATION_COLORS[uploadedDoc.verificationStatus || 'PENDING']}`}>
+                      {DOCUMENT_VERIFICATION_LABELS[uploadedDoc.verificationStatus || 'PENDING']}
                     </span>
                   </div>
-                  {doc.reviewComment && (
-                    <p className="mt-1 text-xs text-red-600">
-                      Комментарий: {doc.reviewComment}
-                    </p>
-                  )}
-                </div>
+                ) : (
+                  <p className="mt-1 text-sm text-red-500">Документ не загружен</p>
+                )}
+              </div>
+
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleDownload(doc)}
-                  className="rounded-lg p-2 text-brand-500 transition-colors hover:bg-brand-50 hover:text-brand-700"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => handleDelete(doc.id)}
-                  className="rounded-lg p-2 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {uploadedDoc ? (
+                  <>
+                    <button onClick={() => handleDownload(uploadedDoc)} className="btn-secondary px-3 py-2 text-brand-600">
+                      <Download className="h-4 w-4" /> Скачать
+                    </button>
+                    <button onClick={() => handleDelete(uploadedDoc.id)} className="btn-secondary px-3 py-2 text-red-500 hover:bg-red-50">
+                      <Trash2 className="h-4 w-4" /> Удалить
+                    </button>
+                  </>
+                ) : (
+                  <label className="btn-primary cursor-pointer relative overflow-hidden">
+                    {uploadingType === mandatorySlot.type ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
+                    <span>{uploadingType === mandatorySlot.type ? 'Загрузка...' : 'Загрузить файл'}</span>
+                    <input 
+                      type="file" 
+                      className="absolute inset-0 opacity-0 cursor-pointer hidden" 
+                      onChange={(e) => handleUploadDirectly(e, mandatorySlot.type as DocumentType)}
+                    />
+                  </label>
+                )}
               </div>
             </div>
-          ))}
-        </div>
-      )}
-
-      {achievementDocuments.length > 0 && (
-        <div className="mb-6 rounded-xl border border-surface-200 bg-surface-50/40 p-5">
-          <h3 className="mb-3 text-sm font-semibold text-surface-700">
-            Подтверждения достижений
-          </h3>
-          <div className="space-y-3">
-            {achievementDocuments.map((doc) => (
-              <div
-                key={doc.id}
-                className="flex items-center justify-between rounded-xl border border-surface-200 bg-white px-4 py-3"
-              >
-                <div>
-                  <p className="text-sm font-medium text-surface-800">{doc.fileName}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <p className="text-xs text-surface-500">
-                      {doc.achievementId
-                        ? achievementTitles.get(doc.achievementId) || 'Связанное достижение'
-                        : 'Подтверждение достижения'}
-                    </p>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']
-                      }`}
-                    >
-                      {DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}
-                    </span>
-                  </div>
-                  {doc.reviewComment && (
-                    <p className="mt-1 text-xs text-red-600">{doc.reviewComment}</p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleDownload(doc)}
-                    className="rounded-lg p-2 text-brand-500 transition-colors hover:bg-brand-50 hover:text-brand-700"
-                  >
-                    <Download className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(doc.id)}
-                    className="rounded-lg p-2 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Add document form */}
-      <div className="rounded-xl border-2 border-dashed border-surface-200 bg-surface-50/30 p-6">
-        <h3 className="mb-4 text-sm font-semibold text-surface-700">Добавить документ</h3>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-surface-600">Тип документа</label>
-            <select
-              value={addingType}
-              onChange={(e) => setAddingType(e.target.value as DocumentType)}
-              className="input-field text-sm"
-            >
-              <option value="">Выберите тип</option>
-              {Object.entries(DOCUMENT_TYPE_LABELS)
-                .filter(([key]) => key !== 'ACHIEVEMENT_EVIDENCE')
-                .map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
-                ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-surface-600">Файл</label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-              className="input-field cursor-pointer text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-700"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-surface-600">Выбранный файл</label>
-            <div className="input-field flex min-h-[46px] items-center text-sm text-surface-600">
-              {selectedFile?.name || 'Файл не выбран'}
-            </div>
-          </div>
-        </div>
-        <div className="mt-4 flex justify-end">
-          <button onClick={handleAdd} disabled={submitting} className="btn-primary text-sm">
-            {submitting ? <Spinner /> : 'Добавить'}
-          </button>
-        </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1387,18 +1315,64 @@ function ReviewStep({ application }: { application: Application }) {
   );
 }
 
-// ==================== Submit Button ====================
-function SubmitButton({ applicationId }: { applicationId: string }) {
+// ==================== Submit Button  ====================
+function SubmitButton({ application }: { application: Application }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
+  const REQUIRED_DOC_TYPES = ['ID_CARD', 'CERTIFICATE', 'ENT_RESULT', 'TRANSCRIPT'];
+
+  const validateApplication = async () => {
+    const errors: string[] = [];
+
+    const pd = application.personalData;
+    if (!pd || !pd.firstName || !pd.lastName || !pd.birthDate || !pd.phone || !pd.city || !pd.address || !pd.regionOfResidence) {
+      errors.push('Раздел "Личные данные" заполнен не полностью.');
+    }
+
+    const ed = application.education;
+    if (!ed || !ed.schoolName || !ed.gpa || !ed.entScore || !ed.entCertificateNum || !ed.entProfile) {
+      errors.push('Раздел "Образование" заполнен не полностью.');
+    }
+
+    if (!application.preferences || application.preferences.length === 0) {
+      errors.push('Укажите хотя бы один приоритет программы обучения.');
+    }
+
+    try {
+      const { data: docs } = await documentsApi.getDocuments(application.id);
+      const uploadedTypes = docs.map(d => d.type);
+      
+      for (const requiredType of REQUIRED_DOC_TYPES) {
+        if (!uploadedTypes.includes(requiredType as DocumentType)) {
+          errors.push(`Не загружен обязательный документ: ${DOCUMENT_TYPE_LABELS[requiredType as DocumentType] || requiredType}`);
+        }
+      }
+    } catch {
+      errors.push('Не удалось проверить загруженные документы.');
+    }
+
+    return errors;
+  };
+
   const handleSubmit = async () => {
-    if (!confirm('Вы уверены, что хотите отправить заявку? После отправки редактирование будет недоступно.')) {
+    setLoading(true);
+    
+    const errors = await validateApplication();
+    
+    if (errors.length > 0) {
+      errors.forEach(err => toast.error(err, { duration: 5000 }));
+      setLoading(false);
       return;
     }
-    setLoading(true);
+
+    if (!confirm('Вы уверены, что хотите отправить заявку? После отправки редактирование будет недоступно.')) {
+      setLoading(false);
+      return;
+    }
+
     try {
-      await applicationsApi.submitApplication(applicationId);
+      await applicationsApi.submitApplication(application.id);
       toast.success('Заявка успешно отправлена!');
       navigate('/dashboard');
     } catch (err: any) {
