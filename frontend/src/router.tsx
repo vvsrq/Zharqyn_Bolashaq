@@ -71,12 +71,19 @@ const router = createBrowserRouter([
   {
     element: <DashboardLayout />,
     children: [
+      // Профиль и смена пароля — доступны всем авторизованным
       {
         element: <ProtectedRoute />,
         children: [
-          { path: '/dashboard', element: <DashboardPage /> },
           { path: '/profile', element: <ProfilePage /> },
           { path: '/profile/change-password', element: <ChangePasswordPage /> },
+        ],
+      },
+      // Заявки и дашборд — только для обычных пользователей (ROLE_USER)
+      {
+        element: <RoleRoute allowedRoles={['USER']} />,
+        children: [
+          { path: '/dashboard', element: <DashboardPage /> },
           { path: '/application/:id/edit', element: <ApplicationWizardPage /> },
           { path: '/application/:id', element: <ApplicationDetailPage /> },
 
