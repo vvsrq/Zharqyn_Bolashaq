@@ -228,11 +228,9 @@ function FeaturesSection() {
               className="group rounded-2xl border border-surface-200 bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-surface-900/5"
             >
               <div
-                className={`mb-5 inline-flex rounded-2xl ${feature.bg} p-3`}
+                className={`mb-5 inline-flex rounded-2xl bg-gradient-to-br ${feature.color} p-3 shadow-lg`}
               >
-                <div
-                  className={`bg-gradient-to-br ${feature.color} bg-clip-text text-transparent`}
-                >
+                <div className="text-white">
                   {feature.icon}
                 </div>
               </div>
