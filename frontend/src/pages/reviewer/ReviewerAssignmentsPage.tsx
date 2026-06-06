@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { reviewApi } from '@/api/review';
+import { catalogApi } from '@/api/catalog'; 
 import { Spinner, EmptyState } from '@/components/ui';
 import type { ReviewApplicationListItem } from '@/types';
 import { AI_TIER_COLORS, maskName } from '@/utils/helpers';
@@ -9,6 +10,7 @@ import toast from 'react-hot-toast';
 
 export function ReviewerAssignmentsPage() {
   const [assignments, setAssignments] = useState<ReviewApplicationListItem[]>([]);
+  const [regions, setRegions] = useState<string[]>([]); 
   const [loading, setLoading] = useState(true);
   const [takingNext, setTakingNext] = useState(false);
   
@@ -16,7 +18,10 @@ export function ReviewerAssignmentsPage() {
   const regionFilter = searchParams.get('region') || '';
   const aiTierFilter = searchParams.get('aiTier') || '';
 
-  useEffect(() => { loadAssignments(); },[]);
+  useEffect(() => { 
+    loadAssignments(); 
+    catalogApi.getRegions().then((r) => setRegions(r.data)).catch(() => {});
+  }, []);
 
   const loadAssignments = async () => {
     setLoading(true);
@@ -55,18 +60,29 @@ export function ReviewerAssignmentsPage() {
           <p className="mt-1 text-surface-500">Приоритизированная очередь заявок на оценку</p>
         </div>
         <div className="flex gap-3">
-          <select value={regionFilter} onChange={e => setSearchParams(p => { p.set('region', e.target.value); return p;})} className="input-field w-32">
+          
+          <select 
+            value={regionFilter} 
+            onChange={e => setSearchParams(p => { p.set('region', e.target.value); return p;})} 
+            className="input-field w-auto min-w-[160px]"
+          >
             <option value="">Все регионы</option>
-            <option value="Алматы">Алматы</option>
-            <option value="Астана">Астана</option>
-            <option value="Шымкент">Шымкент</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
           </select>
-          <select value={aiTierFilter} onChange={e => setSearchParams(p => { p.set('aiTier', e.target.value); return p;})} className="input-field w-32">
+
+          <select 
+            value={aiTierFilter} 
+            onChange={e => setSearchParams(p => { p.set('aiTier', e.target.value); return p;})} 
+            className="input-field w-32"
+          >
             <option value="">Все AI Tier</option>
             <option value="STRONG">STRONG</option>
             <option value="MEDIUM">MEDIUM</option>
             <option value="WEAK">WEAK</option>
           </select>
+          
           <button onClick={handleTakeNext} disabled={takingNext} className="btn-primary shadow-lg shadow-brand-600/30 whitespace-nowrap">
             {takingNext ? <Spinner /> : <><PlayCircle className="h-5 w-5"/> Take next</>}
           </button>

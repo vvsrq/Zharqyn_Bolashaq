@@ -5,7 +5,7 @@ import { documentsApi } from '@/api/documents';
 import { AiAnalysisCard } from '@/components/review/AiAnalysisCard';
 import { PageLoader, Spinner } from '@/components/ui';
 import type { ReviewWorkspace, ReviewRecommendation } from '@/types';
-import { DOCUMENT_TYPE_LABELS, DOCUMENT_VERIFICATION_COLORS, DOCUMENT_VERIFICATION_LABELS } from '@/utils/helpers';
+import { DOCUMENT_TYPE_LABELS, DOCUMENT_VERIFICATION_COLORS, DOCUMENT_VERIFICATION_LABELS, SOCIAL_STATUS_LABELS } from '@/utils/helpers';
 import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -143,7 +143,9 @@ export function ReviewerWorkspacePage() {
           <div id="data-personal" className="card transition-all duration-500">
             <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Личные данные</h3>
             <p className="text-sm"><b>Регион:</b> {app.personalData?.regionOfResidence || 'Не указан'}</p>
-            <p className="text-sm"><b>Соц. статус:</b> {app.personalData?.socialStatus || 'Не указан'}</p>
+            <p className="text-sm">
+              <b>Соц. статус:</b> {SOCIAL_STATUS_LABELS[app.personalData?.socialStatus || 'NONE'] || 'Нет (на общих основаниях)'}
+            </p>
           </div>
 
           <div id="data-education" className="card transition-all duration-500">
@@ -165,8 +167,29 @@ export function ReviewerWorkspacePage() {
 
           <div id="data-narrative" className="card transition-all duration-500">
             <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Эссе и мотивация</h3>
-            <p className="text-sm whitespace-pre-wrap mb-4 bg-surface-50 p-3 rounded-lg border">{app.essay || 'Пусто'}</p>
-            <p className="text-sm whitespace-pre-wrap bg-surface-50 p-3 rounded-lg border">{app.motivationLetter || 'Пусто'}</p>
+            <div className="space-y-3">
+              
+              <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
+                  Эссе кандидата
+                  <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap leading-relaxed">
+                  {app.essay?.trim() || <span className="text-surface-400 italic">Эссе не добавлено</span>}
+                </div>
+              </details>
+
+              <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
+                  Мотивационное письмо
+                  <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap leading-relaxed">
+                  {app.motivationLetter?.trim() || <span className="text-surface-400 italic">Мотивационное письмо не добавлено</span>}
+                </div>
+              </details>
+              
+            </div>
           </div>
         </div>
 
