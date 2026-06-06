@@ -16,22 +16,44 @@ export function RegisterPage() {
     patronymic: '',
     iin: '',
   });
+  
+  const [errors, setErrors] = useState<{ iin?: boolean; confirmPassword?: boolean }>({});
+  
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const updateField = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    
+    if (field === 'iin') {
+      setErrors((prev) => ({ ...prev, iin: false }));
+    }
+    if (field === 'password' || field === 'confirmPassword') {
+      setErrors((prev) => ({ ...prev, confirmPassword: false }));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrors({}); 
+
+    let hasError = false;
+    const newErrors: { iin?: boolean; confirmPassword?: boolean } = {};
 
     if (form.password !== form.confirmPassword) {
       toast.error('Пароли не совпадают');
-      return;
+      newErrors.confirmPassword = true;
+      hasError = true;
     }
+    
     if (form.iin.length !== 12) {
       toast.error('ИИН должен содержать 12 цифр');
+      newErrors.iin = true;
+      hasError = true;
+    }
+
+    if (hasError) {
+      setErrors(newErrors);
       return;
     }
 
@@ -107,12 +129,16 @@ export function RegisterPage() {
                 type="text"
                 value={form.iin}
                 onChange={(e) => updateField('iin', e.target.value.replace(/\D/g, '').slice(0, 12))}
-                className="input-field font-mono"
+                className={`input-field font-mono transition-colors ${
+                  errors.iin ? '!border-red-500 !ring-1 !ring-red-500' : ''
+                }`}
                 placeholder="123456789012"
                 maxLength={12}
                 required
               />
-              <p className="mt-1 text-xs text-surface-400">{form.iin.length}/12 цифр</p>
+              <p className={`mt-1 text-xs ${errors.iin ? 'text-red-500' : 'text-surface-400'}`}>
+                {form.iin.length}/12 цифр
+              </p>
             </div>
 
             <div>
@@ -155,7 +181,9 @@ export function RegisterPage() {
                 type="password"
                 value={form.confirmPassword}
                 onChange={(e) => updateField('confirmPassword', e.target.value)}
-                className="input-field"
+                className={`input-field transition-colors ${
+                  errors.confirmPassword ? '!border-red-500 !ring-1 !ring-red-500' : ''
+                }`}
                 placeholder="Повторите пароль"
                 required
               />

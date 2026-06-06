@@ -26,6 +26,18 @@ export function useAuth() {
     navigate('/verify-otp', { state: { email: data.email } });
   }, [navigate]);
 
+  const verifyOtp = useCallback(async (email: string, otpCode: string) => {
+    const res = await authApi.verifyOtp(email, otpCode);
+    
+    setTokens(res.data.accessToken, res.data.refreshToken);
+    const me = await authApi.getMe();
+    const hydratedUser = mergeUserWithRoles(me.data, res.data.accessToken);
+    setUser(hydratedUser);
+    
+    toast.success('Аккаунт подтвержден! Вы вошли в систему.');
+    navigate(getHomeRoute(hydratedUser)); 
+  }, [setTokens, setUser, navigate]);
+
   const loginWithGoogle = useCallback(async (data: GoogleLoginRequest) => {
     const res = await authApi.loginWithGoogle(data);
     setTokens(res.data.accessToken, res.data.refreshToken);
@@ -61,5 +73,5 @@ export function useAuth() {
     }
   }, [setUser, clearAuth]);
 
-  return { login, register, loginWithGoogle, logout, fetchUser, user, isAuthenticated };
+  return { login, register, loginWithGoogle, logout, fetchUser, verifyOtp, user, isAuthenticated };
 }

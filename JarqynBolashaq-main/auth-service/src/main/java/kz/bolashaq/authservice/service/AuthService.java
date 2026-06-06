@@ -93,7 +93,7 @@ public class AuthService {
     }
 
     @Transactional
-    public void verifyOtp(String email, String otpCode) {
+    public AuthResponse verifyOtp(String email, String otpCode) {
         log.info("Проверка OTP для: {}", email);
 
         String key = REDIS_PENDING_USER_PREFIX + email;
@@ -143,6 +143,18 @@ public class AuthService {
             redisTemplate.delete(key);
             redisTemplate.delete(REDIS_OTP_COOLDOWN_PREFIX + email);
             log.info("Пользователь {} успешно подтвердил почту и сохранен в БД!", email);
+
+            String accessToken = jwtService.generateToken(newUser);
+            String refreshToken = java.util.UUID.randomUUID().toString();
+
+            redisTemplate.opsForValue().set(
+                    REDIS_REFRESH_TOKEN_PREFIX + refreshToken,
+                    newUser.getEmail(),
+                    7, TimeUnit.DAYS
+            );
+
+            log.info("Автоматический вход после верификации для: {}", email);
+            return new AuthResponse(accessToken, refreshToken);
 
         } catch (JsonProcessingException e) {
             log.error("Ошибка десериализации пользователя из Redis", e);

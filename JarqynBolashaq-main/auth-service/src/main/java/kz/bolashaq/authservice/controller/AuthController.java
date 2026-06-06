@@ -26,9 +26,8 @@ public class AuthController {
     }
 
     @PostMapping("/verify-otp")
-    public ResponseEntity<ApiResponse> verifyOtp(@RequestParam String email, @RequestParam String otpCode) {
-        authService.verifyOtp(email, otpCode);
-        return ResponseEntity.ok(new ApiResponse("ok", "Аккаунт успешно активирован!"));
+    public ResponseEntity<AuthResponse> verifyOtp(@RequestParam String email, @RequestParam String otpCode) {
+        return ResponseEntity.ok(authService.verifyOtp(email, otpCode));
     }
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {

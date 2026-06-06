@@ -15,7 +15,7 @@ export const authApi = {
   },
 
   verifyOtp(email: string, otpCode: string) {
-    return api.post<StatusMessageResponse>('/auth/verify-otp', null, {
+    return api.post<TokenResponse>('/auth/verify-otp', null, {
       params: { email, otpCode },
     });
   },

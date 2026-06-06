@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { authApi } from '@/api/auth';
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth'; 
 import { Spinner } from '@/components/ui';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function VerifyOtpPage() {
   const location = useLocation();
-  const navigate = useNavigate();
+  const { verifyOtp } = useAuth(); 
+  
   const email = (location.state as any)?.email || '';
   const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,9 +17,7 @@ export function VerifyOtpPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await authApi.verifyOtp(email, otpCode);
-      toast.success('Email подтверждён! Теперь можете войти.');
-      navigate('/login');
+      await verifyOtp(email, otpCode);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Неверный OTP код');
     } finally {
