@@ -25,19 +25,18 @@ public class UserController {
     }
 
     @PostMapping("/password/request-otp")
-    public ResponseEntity<ApiResponse> requestPasswordChangeOtp(Principal principal) {
-        String email = principal.getName();
-        authService.requestPasswordChangeOtp(email);
+    public ResponseEntity<ApiResponse> requestPasswordChangeOtp(@Valid @RequestBody EmailRequest request) {
+        
+        authService.requestPasswordChangeOtp(request.email());
+        
         return ResponseEntity.ok(new ApiResponse("ok", "Код для смены пароля отправлен на почту."));
     }
 
     @PostMapping("/password/confirm")
-    public ResponseEntity<ApiResponse> confirmPasswordChange(
-            Principal principal,
-            @Valid @RequestBody ChangePasswordRequest request) {
+    public ResponseEntity<ApiResponse> confirmPasswordChange(@Valid @RequestBody ChangePasswordRequest request) {
 
-        String email = principal.getName();
-        authService.confirmPasswordChange(email, request);
+        authService.confirmPasswordChange(request.email(), request);
+        
         return ResponseEntity.ok(new ApiResponse("ok", "Пароль успешно изменен!"));
     }
 }
