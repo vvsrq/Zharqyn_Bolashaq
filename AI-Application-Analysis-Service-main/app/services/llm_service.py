@@ -125,9 +125,12 @@ class AIService:
             raise   
 
 
-    async def analyze_career_test(self, answers: dict) -> CareerTestResult:
+    async def analyze_career_test(self, answers: dict, language: str = "ru") -> CareerTestResult:
         """Анализ структурированного теста"""
-        prompt = PROMPT_TEST_SUBMIT.format(answers=json.dumps(answers, ensure_ascii=False))
+        prompt = PROMPT_TEST_SUBMIT.format(
+            answers=json.dumps(answers, ensure_ascii=False),
+            language=language
+        )
         
         try:
             model = self._get_model()

@@ -12,6 +12,7 @@ import {
 import { LandingPage } from '@/pages/public/LandingPage';
 import { CatalogPage } from '@/pages/public/CatalogPage';
 import { CheckStatusPage } from '@/pages/public/CheckStatusPage';
+import { NotFoundPage } from '@/pages/public/NotFoundPage';
 
 // Auth pages
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -120,6 +121,12 @@ const router = createBrowserRouter([
         ],
       },
     ],
+  },
+
+  // 404 Catch-all Route
+  {
+    path: '*',
+    element: <NotFoundPage />,
   },
 ]);
 

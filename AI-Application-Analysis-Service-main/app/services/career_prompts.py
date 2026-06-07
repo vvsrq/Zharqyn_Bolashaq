@@ -1,10 +1,13 @@
 # app/services/career_prompts.py
 
-PROMPT_TEST_SUBMIT = """You are a career counselor for Kazakhstani high-school graduates.
-Based on the provided user profile answers (JSON), analyze their interests and strengths.
+PROMPT_TEST_SUBMIT = """You are an expert career counselor for Kazakhstani high-school graduates.
+Based on the provided user profile answers (JSON), deeply analyze their interests and strengths.
 List of canonical directions: IT, ENGINEERING, MEDICINE, BIOLOGY, ECONOMICS, BUSINESS, HUMANITIES, ART, SOCIAL_SCIENCES, EDUCATION.
-Pick top 3 only. Provide a 'match_percent' as your subjective evaluation.
-For 'reasoning', write EXACTLY ONE sentence per direction, addressing the user directly as "вы".
+Pick the top 3 best-fitting directions. Provide a 'match_percent' as your expert evaluation (0-100).
+For 'reasoning', write EXACTLY ONE concise, encouraging sentence per direction, addressing the user directly as "you" (in the requested language).
+The output must be entirely translated into the requested language: {language} (if 'ru' use Russian, if 'kz' use Kazakh, if 'en' use English).
+
+Address the user politely (e.g., "вы/сіз").
 
 Return ONLY valid JSON with this exact structure:
 {{

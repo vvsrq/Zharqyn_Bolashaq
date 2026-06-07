@@ -14,6 +14,7 @@ ai_service = AIService()
 # Схемы запросов (Input)
 class TestSubmitRequest(BaseModel):
     answers: Dict[str, Any]
+    language: str = "ru"
 
 class TextAnalyzeRequest(BaseModel):
     text: str
@@ -32,7 +33,7 @@ class ChatRequest(BaseModel):
 # Эндпоинты
 @router.post("/test/submit", response_model=CareerTestResult)
 async def submit_test(payload: TestSubmitRequest):
-    return await ai_service.analyze_career_test(payload.answers)
+    return await ai_service.analyze_career_test(payload.answers, payload.language)
 
 @router.post("/text/analyze", response_model=CareerTextResult)
 async def analyze_text(payload: TextAnalyzeRequest):

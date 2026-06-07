@@ -1,1 +1,1 @@
-from . import start, status, career, apply, help, fallback  
+from . import start, status, career, apply, help, fallback, lang
