@@ -103,6 +103,24 @@ export function Modal({
 }
 
 // ==================== Pagination ====================
+function buildPageWindow(current: number, total: number, siblings = 1): (number | 'gap')[] {
+  const set = new Set<number>();
+  set.add(0);
+  if (total > 1) set.add(total - 1);
+  for (let i = current - siblings; i <= current + siblings; i++) {
+    if (i >= 0 && i < total) set.add(i);
+  }
+  const sorted = Array.from(set).sort((a, b) => a - b);
+  const items: (number | 'gap')[] = [];
+  let prev = -2;
+  for (const p of sorted) {
+    if (p - prev > 1) items.push('gap');
+    items.push(p);
+    prev = p;
+  }
+  return items;
+}
+
 export function Pagination({
   page,
   totalPages,
@@ -114,38 +132,50 @@ export function Pagination({
 }) {
   if (totalPages <= 1) return null;
 
-  const pages = Array.from({ length: totalPages }, (_, i) => i);
+  const items = buildPageWindow(page, totalPages, 1);
 
   return (
-    <div className="flex items-center justify-center gap-1 pt-6">
+    <nav className="flex flex-wrap items-center justify-center gap-1 pt-6">
       <button
         onClick={() => onPageChange(page - 1)}
         disabled={page === 0}
         className="btn-ghost disabled:opacity-30"
+        aria-label="Previous page"
       >
         ←
       </button>
-      {pages.map((p) => (
-        <button
-          key={p}
-          onClick={() => onPageChange(p)}
-          className={cn(
-            'flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium transition-colors',
-            p === page
-              ? 'bg-brand-600 text-white'
-              : 'text-surface-600 hover:bg-surface-100'
-          )}
-        >
-          {p + 1}
-        </button>
-      ))}
+      {items.map((item, idx) =>
+        item === 'gap' ? (
+          <span
+            key={`gap-${idx}`}
+            className="flex h-9 w-9 items-center justify-center text-sm text-surface-400"
+          >
+            …
+          </span>
+        ) : (
+          <button
+            key={item}
+            onClick={() => onPageChange(item)}
+            className={cn(
+              'flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors',
+              item === page
+                ? 'bg-brand-600 text-white'
+                : 'text-surface-600 hover:bg-surface-100'
+            )}
+            aria-current={item === page ? 'page' : undefined}
+          >
+            {item + 1}
+          </button>
+        )
+      )}
       <button
         onClick={() => onPageChange(page + 1)}
         disabled={page >= totalPages - 1}
         className="btn-ghost disabled:opacity-30"
+        aria-label="Next page"
       >
         →
       </button>
-    </div>
+    </nav>
   );
 }

@@ -5,6 +5,11 @@ import { Spinner, Pagination } from '@/components/ui';
 import type { Program, CatalogFilters, PaginatedResponse } from '@/types';
 import { Search, GraduationCap, MapPin, Clock, Award } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  programDisplayName,
+  universityDisplayName,
+  translateDict,
+} from '@/utils/catalogLocale';
 
 export function CatalogPage() {
   const { t } = useTranslation();
@@ -18,6 +23,7 @@ export function CatalogPage() {
   const [entProfile, setEntProfile] = useState('');
   const [minScore] = useState<number | undefined>();
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(24);
 
   useEffect(() => {
     catalogApi.getFilters().then((r) => setFilters(r.data)).catch(() => {});
@@ -25,7 +31,7 @@ export function CatalogPage() {
 
   useEffect(() => {
     loadPrograms();
-  }, [page, region, entProfile, minScore]);
+  }, [page, pageSize, region, entProfile, minScore]);
 
   const loadPrograms = async () => {
     setLoading(true);
@@ -36,7 +42,7 @@ export function CatalogPage() {
         entProfile: entProfile || undefined,
         minScore,
         page,
-        limit: 12,
+        limit: pageSize,
       });
       setPrograms(data);
     } catch {
@@ -50,6 +56,11 @@ export function CatalogPage() {
     e.preventDefault();
     setPage(0);
     loadPrograms();
+  };
+
+  const handlePageChange = (p: number) => {
+    setPage(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -83,7 +94,7 @@ export function CatalogPage() {
             <select value={region} onChange={(e) => { setRegion(e.target.value); setPage(0); }} className="input-field">
               <option value="">{t('catalog.allRegions')}</option>
               {filters?.regions.map((r) => (
-                <option key={r} value={r}>{r}</option>
+                <option key={r} value={r}>{translateDict('catalogDict.region', r)}</option>
               ))}
             </select>
           </div>
@@ -93,7 +104,7 @@ export function CatalogPage() {
             <select value={entProfile} onChange={(e) => { setEntProfile(e.target.value); setPage(0); }} className="input-field">
               <option value="">{t('catalog.allProfiles')}</option>
               {filters?.entProfiles.map((p) => (
-                <option key={p} value={p}>{p}</option>
+                <option key={p} value={p}>{translateDict('catalogDict.entProfile', p)}</option>
               ))}
             </select>
           </div>
@@ -111,9 +122,27 @@ export function CatalogPage() {
         </div>
       ) : programs && programs.content.length > 0 ? (
         <>
-          <p className="mb-6 text-sm text-surface-500">
-            {t('catalog.found', { count: programs.totalElements })}
-          </p>
+          <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-surface-500">
+              {t('catalog.found', { count: programs.totalElements })}
+            </p>
+            <label className="flex items-center gap-2 text-sm text-surface-500">
+              {t('catalog.perPage')}
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(0);
+                }}
+                className="rounded-lg border border-surface-200 bg-white px-2 py-1 text-sm text-surface-700 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              >
+                <option value={12}>12</option>
+                <option value={24}>24</option>
+                <option value={48}>48</option>
+                <option value={96}>96</option>
+              </select>
+            </label>
+          </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {programs.content.map((program) => (
@@ -124,8 +153,11 @@ export function CatalogPage() {
           <Pagination
             page={programs.page}
             totalPages={programs.totalPages}
-            onPageChange={setPage}
+            onPageChange={handlePageChange}
           />
+          <p className="mt-3 text-center text-xs text-surface-400">
+            {t('catalog.pageOf', { current: programs.page + 1, total: programs.totalPages })}
+          </p>
         </>
       ) : (
         <div className="rounded-2xl bg-surface-50 py-16 text-center">
@@ -148,21 +180,21 @@ function ProgramCard({ program }: { program: Program }) {
             {program.programCode}
           </span>
           <span className="rounded-lg bg-surface-100 px-2.5 py-1 text-xs text-surface-600">
-            {program.degree}
+            {translateDict('catalogDict.degree', program.degree)}
           </span>
         </div>
 
-        <h3 className="mb-2 font-display text-lg text-surface-800">{program.programName}</h3>
-        <p className="text-sm text-surface-500">{program.universityName}</p>
+        <h3 className="mb-2 font-display text-lg text-surface-800">{programDisplayName(program)}</h3>
+        <p className="text-sm text-surface-500">{universityDisplayName(program)}</p>
 
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-2 text-xs text-surface-500">
             <MapPin className="h-3.5 w-3.5" />
-            {program.city}
+            {translateDict('catalogDict.city', program.city)}
           </div>
           <div className="flex items-center gap-2 text-xs text-surface-500">
             <Clock className="h-3.5 w-3.5" />
-            {program.duration}
+            {translateDict('catalogDict.duration', program.duration)}
           </div>
           {program.language.length > 0 && (
             <div className="flex items-center gap-2 text-xs text-surface-500">

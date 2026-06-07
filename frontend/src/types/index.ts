@@ -218,13 +218,18 @@ export interface Program {
   id: string;
   universityId: string;
   universityName: string;
+  universityNameKz?: string | null;
+  universityNameEn?: string | null;
   city: string;
   programCode: string;
   programName: string;
+  programNameKz?: string | null;
+  programNameEn?: string | null;
   degree: string;
   duration: string;
   regions: string;
   language: string[];
+  accredited?: boolean | null;
   grantCount: number;
   passingScore: number;
 }
