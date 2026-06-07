@@ -34,6 +34,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { DOCUMENT_VERIFICATION_COLORS, downloadBlob } from '@/utils/helpers';
+import { programDisplayName, universityListName, translateDict } from '@/utils/catalogLocale';
 import type { DocumentType } from '@/types';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
@@ -390,7 +391,7 @@ function PersonalStep({ application, onDraftChange }: any) {
           <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.city')} *</label>
           <select value={form.city} onChange={(e) => update('city', e.target.value)} className="input-field">
             <option value="">{t('wizard.personal.selectPlaceholder')}</option>
-            {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+            {cities.map((c) => <option key={c} value={c}>{translateDict('catalogDict.city', c)}</option>)}
           </select>
         </div>
         <div>
@@ -401,7 +402,7 @@ function PersonalStep({ application, onDraftChange }: any) {
           <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.region')} *</label>
           <select value={form.regionOfResidence} onChange={(e) => update('regionOfResidence', e.target.value)} className="input-field" required>
             <option value="">{t('wizard.personal.selectRegion')}</option>
-            {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+            {regions.map((r) => <option key={r} value={r}>{translateDict('catalogDict.region', r)}</option>)}
           </select>
         </div>
         <div>
@@ -522,7 +523,7 @@ function EducationStep({ application, onDraftChange }: any) {
           <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.entProfile')} *</label>
           <select value={form.entProfile} onChange={(e) => update('entProfile', e.target.value)} className="input-field">
             <option value="">{t('wizard.education.selectProfile')}</option>
-            {ENT_PROFILES.map(p => <option key={p} value={p}>{p}</option>)}
+            {ENT_PROFILES.map(p => <option key={p} value={p}>{translateDict('catalogDict.entProfile', p)}</option>)}
           </select>
         </div>
       </div>
@@ -972,7 +973,7 @@ function PreferencesStep({ application, onDraftChange }: any) {
                     className="input-field text-sm"
                   >
                     <option value="">{t('wizard.preferences.selectRegion')}</option>
-                    {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+                    {regions.map((r) => <option key={r} value={r}>{translateDict('catalogDict.region', r)}</option>)}
                   </select>
                 </div>
 
@@ -985,7 +986,7 @@ function PreferencesStep({ application, onDraftChange }: any) {
                     className="input-field text-sm disabled:bg-surface-100 disabled:opacity-50"
                   >
                     <option value="">{pref.regionId ? t('wizard.preferences.selectUniversity') : t('wizard.preferences.regionFirst')}</option>
-                    {availableUniversities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    {availableUniversities.map((u) => <option key={u.id} value={u.id}>{universityListName(u)}</option>)}
                   </select>
                 </div>
 
@@ -999,7 +1000,7 @@ function PreferencesStep({ application, onDraftChange }: any) {
                   >
                     <option value="">{pref.universityId ? t('wizard.preferences.selectProgram') : t('wizard.preferences.universityFirst')}</option>
                     {availablePrograms.map((p) => (
-                      <option key={p.id} value={p.id}>{p.programName} ({p.programCode})</option>
+                      <option key={p.id} value={p.id}>{programDisplayName(p)} ({p.programCode})</option>
                     ))}
                   </select>
                 </div>
@@ -1210,8 +1211,8 @@ function ReviewStep({ application }: { application: Application }) {
               <p><span className="text-surface-500">{t('wizard.review.name')}</span> {pd.firstName} {pd.lastName}</p>
               <p><span className="text-surface-500">{t('wizard.review.iin')}</span> <span className="font-mono">{application.iin}</span></p>
               <p><span className="text-surface-500">{t('wizard.review.phone')}</span> {pd.phone}</p>
-              <p><span className="text-surface-500">{t('wizard.review.city')}</span> {pd.city}</p>
-              <p><span className="text-surface-500">{t('wizard.review.region')}</span> {pd.regionOfResidence || t('wizard.review.regionEmpty')}</p>
+              <p><span className="text-surface-500">{t('wizard.review.city')}</span> {translateDict('catalogDict.city', pd.city)}</p>
+              <p><span className="text-surface-500">{t('wizard.review.region')}</span> {pd.regionOfResidence ? translateDict('catalogDict.region', pd.regionOfResidence) : t('wizard.review.regionEmpty')}</p>
               <p>
                 <span className="text-surface-500">{t('wizard.review.socialStatus')} </span>
                 <span className="font-medium text-surface-700">

@@ -1,5 +1,5 @@
 import i18n from '@/i18n';
-import type { Program } from '@/types';
+import type { Program, University } from '@/types';
 
 type Lang = 'ru' | 'kk' | 'en';
 
@@ -27,6 +27,10 @@ export function programDisplayName(p: Program): string {
 
 export function universityDisplayName(p: Program): string {
   return pickLocalized(p.universityName, p.universityNameKz, p.universityNameEn);
+}
+
+export function universityListName(u: University): string {
+  return pickLocalized(u.name, u.nameKz, u.nameEn);
 }
 
 /**

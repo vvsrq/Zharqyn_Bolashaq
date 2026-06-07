@@ -9,6 +9,7 @@ import { PageLoader, Spinner } from '@/components/ui';
 import type { ReviewWorkspace, ReviewRecommendation } from '@/types';
 import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { translateDict } from '@/utils/catalogLocale';
 
 export function ReviewerWorkspacePage() {
   const { t } = useTranslation();
@@ -143,7 +144,7 @@ export function ReviewerWorkspacePage() {
 
           <div id="data-personal" className="card transition-all duration-500">
             <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">{t('reviewer.workspace.personalData')}</h3>
-            <p className="text-sm"><b>{t('reviewer.workspace.region')}:</b> {app.personalData?.regionOfResidence || t('reviewer.workspace.regionUnset')}</p>
+            <p className="text-sm"><b>{t('reviewer.workspace.region')}:</b> {app.personalData?.regionOfResidence ? translateDict('catalogDict.region', app.personalData.regionOfResidence) : t('reviewer.workspace.regionUnset')}</p>
             <p className="text-sm">
               <b>{t('reviewer.workspace.socialStatus')}:</b> {t(`socialStatus.${app.personalData?.socialStatus || 'NONE'}`)}
             </p>

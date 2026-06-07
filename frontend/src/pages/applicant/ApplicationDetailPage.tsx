@@ -14,6 +14,11 @@ import {
   downloadBlob,
   formatDateTime,
 } from '@/utils/helpers';
+import {
+  programDisplayName,
+  universityDisplayName,
+  translateDict,
+} from '@/utils/catalogLocale';
 import type { ApplicationStatus } from '@/types';
 import toast from 'react-hot-toast';
 
@@ -150,7 +155,7 @@ export function ApplicationDetailPage() {
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.birthDate')}</dt><dd>{pd.birthDate}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.gender')}</dt><dd>{genderLabel(pd.gender)}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.phone')}</dt><dd>{pd.phone}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.city')}</dt><dd>{pd.city}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.city')}</dt><dd>{translateDict('catalogDict.city', pd.city)}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.address')}</dt><dd>{pd.address}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.nationality')}</dt><dd>{pd.nationality}</dd></div>
             </dl>
@@ -168,7 +173,7 @@ export function ApplicationDetailPage() {
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.gpa')}</dt><dd>{ed.gpa}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entScore')}</dt><dd className="font-semibold text-brand-600">{ed.entScore}/140</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entCertificate')}</dt><dd className="font-mono">{ed.entCertificateNum}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entProfile')}</dt><dd>{ed.entProfile}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entProfile')}</dt><dd>{translateDict('catalogDict.entProfile', ed.entProfile)}</dd></div>
             </dl>
           ) : (
             <p className="text-sm text-surface-400">{t('applicant.detail.notFilled')}</p>
@@ -187,9 +192,9 @@ export function ApplicationDetailPage() {
                   <span className="mr-3 text-sm font-bold text-brand-600">#{p.priority}</span>
                   {program ? (
                     <span className="text-sm">
-                      <span className="font-medium text-surface-800">{program.programName}</span>
+                      <span className="font-medium text-surface-800">{programDisplayName(program)}</span>
                       <span className="mx-2 text-surface-400">•</span>
-                      <span className="text-surface-600">{program.universityName}</span>
+                      <span className="text-surface-600">{universityDisplayName(program)}</span>
                     </span>
                   ) : (
                     <span className="text-sm text-surface-700">
