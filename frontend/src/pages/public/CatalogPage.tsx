@@ -5,6 +5,11 @@ import { Spinner, Pagination } from '@/components/ui';
 import type { Program, CatalogFilters, PaginatedResponse } from '@/types';
 import { Search, GraduationCap, MapPin, Clock, Award } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  programDisplayName,
+  universityDisplayName,
+  translateDict,
+} from '@/utils/catalogLocale';
 
 export function CatalogPage() {
   const { t } = useTranslation();
@@ -89,7 +94,7 @@ export function CatalogPage() {
             <select value={region} onChange={(e) => { setRegion(e.target.value); setPage(0); }} className="input-field">
               <option value="">{t('catalog.allRegions')}</option>
               {filters?.regions.map((r) => (
-                <option key={r} value={r}>{r}</option>
+                <option key={r} value={r}>{translateDict('catalogDict.region', r)}</option>
               ))}
             </select>
           </div>
@@ -99,7 +104,7 @@ export function CatalogPage() {
             <select value={entProfile} onChange={(e) => { setEntProfile(e.target.value); setPage(0); }} className="input-field">
               <option value="">{t('catalog.allProfiles')}</option>
               {filters?.entProfiles.map((p) => (
-                <option key={p} value={p}>{p}</option>
+                <option key={p} value={p}>{translateDict('catalogDict.entProfile', p)}</option>
               ))}
             </select>
           </div>
@@ -175,21 +180,21 @@ function ProgramCard({ program }: { program: Program }) {
             {program.programCode}
           </span>
           <span className="rounded-lg bg-surface-100 px-2.5 py-1 text-xs text-surface-600">
-            {program.degree}
+            {translateDict('catalogDict.degree', program.degree)}
           </span>
         </div>
 
-        <h3 className="mb-2 font-display text-lg text-surface-800">{program.programName}</h3>
-        <p className="text-sm text-surface-500">{program.universityName}</p>
+        <h3 className="mb-2 font-display text-lg text-surface-800">{programDisplayName(program)}</h3>
+        <p className="text-sm text-surface-500">{universityDisplayName(program)}</p>
 
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-2 text-xs text-surface-500">
             <MapPin className="h-3.5 w-3.5" />
-            {program.city}
+            {translateDict('catalogDict.city', program.city)}
           </div>
           <div className="flex items-center gap-2 text-xs text-surface-500">
             <Clock className="h-3.5 w-3.5" />
-            {program.duration}
+            {translateDict('catalogDict.duration', program.duration)}
           </div>
           {program.language.length > 0 && (
             <div className="flex items-center gap-2 text-xs text-surface-500">
