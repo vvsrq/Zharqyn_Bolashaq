@@ -39,7 +39,7 @@ export function ReviewerAssignmentsPage() {
     setTakingNext(true);
     try {
       const { data } = await reviewApi.takeNext({ region: regionFilter, aiTier: aiTierFilter });
-      window.location.href = `/review/applications/${data.applicationId}`;
+      window.location.href = `/review/applications/${data.application.id}`;
     } catch {
       toast.error('Нет доступных заявок в очереди под эти фильтры');
       setTakingNext(false);

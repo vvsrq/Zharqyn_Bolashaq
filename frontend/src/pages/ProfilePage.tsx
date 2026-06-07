@@ -23,7 +23,17 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(!storedUser);
   const [linkingTg, setLinkingTg] = useState(false);
 
+  // Определяем роли здесь, чтобы использовать их внутри функций
+  const isAdmin = user ? hasRole(user, 'ADMIN') : false;
+  const isReviewer = user ? hasRole(user, 'REVIEWER') : false;
+
   const handleTelegramLink = async () => {
+    // Запрещаем вызов логики для админа и рецензента
+    if (isAdmin || isReviewer) {
+      toast.error('Привязка Telegram недоступна для вашей роли');
+      return;
+    }
+
     setLinkingTg(true);
     try {
       const { data } = await telegramApi.issueLink();
@@ -78,8 +88,6 @@ export function ProfilePage() {
     : user.role
       ? [`ROLE_${user.role}`]
       : ['ROLE_USER'];
-  const isAdmin = hasRole(user, 'ADMIN');
-  const isReviewer = hasRole(user, 'REVIEWER');
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
@@ -148,14 +156,19 @@ export function ProfilePage() {
               <KeyRound className="h-4 w-4" />
               Сменить пароль
             </Link>
-            <button
-              onClick={handleTelegramLink}
-              disabled={linkingTg}
-              className="btn-secondary justify-start text-sky-600 hover:bg-sky-50 hover:text-sky-700"
-            >
-              {linkingTg ? <Spinner /> : <Send className="h-4 w-4" />}
-              Привязать Telegram
-            </button>
+            
+            {/* Отрисовываем кнопку Telegram только если пользователь НЕ админ и НЕ рецензент */}
+            {(!isAdmin && !isReviewer) && (
+              <button
+                onClick={handleTelegramLink}
+                disabled={linkingTg}
+                className="btn-secondary justify-start text-sky-600 hover:bg-sky-50 hover:text-sky-700"
+              >
+                {linkingTg ? <Spinner /> : <Send className="h-4 w-4" />}
+                Привязать Telegram
+              </button>
+            )}
+
             <button
               onClick={logout}
               className="btn-secondary justify-start text-red-600 hover:bg-red-50 hover:text-red-700"

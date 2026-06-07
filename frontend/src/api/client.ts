@@ -74,7 +74,12 @@ api.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError as AxiosError);
         useAuthStore.getState().logout();
-        window.location.href = '/login';
+        // Don't redirect if we're already on a public auth page
+        const publicPaths = ['/forgot-password', '/login', '/register', '/verify-otp'];
+        const isPublicPage = publicPaths.some((p) => window.location.pathname.startsWith(p));
+        if (!isPublicPage) {
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

@@ -187,6 +187,16 @@ export function formatDateTime(dateStr: string | null): string {
   });
 }
 
+const GENDER_LABELS: Record<string, string> = {
+  MALE: 'Мужчина',
+  FEMALE: 'Женщина',
+};
+
+export function formatGender(gender: string | null | undefined): string {
+  if (!gender) return '—';
+  return GENDER_LABELS[gender] || gender;
+}
+
 export function formatNumber(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';

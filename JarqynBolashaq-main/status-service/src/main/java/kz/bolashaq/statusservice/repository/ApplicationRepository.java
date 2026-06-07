@@ -8,5 +8,5 @@ import java.util.UUID;
 
 public interface ApplicationRepository extends JpaRepository<Application, UUID> {
 
-    Optional<Application> findByIin(String iin);
+    Optional<Application> findFirstByIinOrderByCreatedAtDesc(String iin);
 }

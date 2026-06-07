@@ -59,6 +59,7 @@ export interface StatusMessageResponse {
 }
 
 export interface ConfirmPasswordRequest {
+  email: string;
   otpCode: string;
   newPassword: string;
 }

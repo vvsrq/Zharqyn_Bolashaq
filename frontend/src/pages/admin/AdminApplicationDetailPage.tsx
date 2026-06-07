@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { adminApi } from '@/api/admin';
+import { catalogApi } from '@/api/catalog';
 import { documentsApi } from '@/api/documents';
 import { monitoringApi } from '@/api/monitoring';
 import { reviewApi } from '@/api/review';
@@ -12,6 +13,7 @@ import type {
   ApplicationDocument,
   ApplicationStatus,
   MonitoringRecipient,
+  Program,
   ReviewWorkspace,
 } from '@/types';
 import {
@@ -30,6 +32,7 @@ import {
   STATUS_LABELS,
   downloadBlob,
   formatDateTime,
+  formatGender,
   formatNumber,
 } from '@/utils/helpers';
 import {
@@ -70,6 +73,7 @@ export function AdminApplicationDetailPage() {
   const [application, setApplication] = useState<Application | null>(null);
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [reviewWorkspace, setReviewWorkspace] = useState<ReviewWorkspace | null>(null);
+  const [programs, setPrograms] = useState<Record<string, Program>>({});
   const [monitoringRecipient, setMonitoringRecipient] = useState<MonitoringRecipient | null>(null);
   const [loading, setLoading] = useState(true);
   const [newStatus, setNewStatus] = useState<ApplicationStatus | ''>('');
@@ -103,6 +107,7 @@ export function AdminApplicationDetailPage() {
       await Promise.allSettled([
         loadReviewWorkspace(applicationId),
         loadMonitoringRecipient(applicationId),
+        loadPrograms(appRes.data.preferences ?? []),
       ]);
     } catch {
       toast.error('Не удалось загрузить заявку');
@@ -122,6 +127,19 @@ export function AdminApplicationDetailPage() {
       }
       setReviewWorkspace(null);
     }
+  };
+
+  const loadPrograms = async (prefs: { programId: string }[]) => {
+    const ids = Array.from(new Set(prefs.map((p) => p.programId).filter(Boolean)));
+    if (ids.length === 0) return;
+    const results = await Promise.allSettled(ids.map((pid) => catalogApi.getProgramById(pid)));
+    const map: Record<string, Program> = {};
+    results.forEach((res, idx) => {
+      if (res.status === 'fulfilled') {
+        map[ids[idx]] = res.value.data;
+      }
+    });
+    setPrograms((prev) => ({ ...prev, ...map }));
   };
 
   const loadMonitoringRecipient = async (applicationId: string) => {
@@ -273,7 +291,7 @@ export function AdminApplicationDetailPage() {
                 <div><dt className="text-surface-500">ФИО</dt><dd className="font-medium">{pd.firstName} {pd.lastName} {pd.patronymic}</dd></div>
                 <div><dt className="text-surface-500">ИИН</dt><dd className="font-mono font-medium">{application.iin}</dd></div>
                 <div><dt className="text-surface-500">Дата рождения</dt><dd>{pd.birthDate}</dd></div>
-                <div><dt className="text-surface-500">Пол</dt><dd>{pd.gender}</dd></div>
+                <div><dt className="text-surface-500">Пол</dt><dd>{formatGender(pd.gender)}</dd></div>
                 <div><dt className="text-surface-500">Телефон</dt><dd>{pd.phone}</dd></div>
                 <div><dt className="text-surface-500">Гражданство</dt><dd>{pd.nationality}</dd></div>
                 <div><dt className="text-surface-500">Город</dt><dd>{pd.city}</dd></div>
@@ -304,13 +322,26 @@ export function AdminApplicationDetailPage() {
             <div className="card">
               <h3 className="mb-4 font-display text-xl text-surface-800">Приоритеты</h3>
               <div className="space-y-3">
-                {application.preferences.map((p) => (
-                  <div key={p.priority} className="rounded-xl bg-surface-50 p-4 text-sm">
-                    <span className="mr-3 font-bold text-brand-600">#{p.priority}</span>
-                    Программа: <span className="font-mono">{p.programId.slice(0, 12)}...</span> • ВУЗ:{' '}
-                    <span className="font-mono">{p.universityId.slice(0, 12)}...</span>
-                  </div>
-                ))}
+                {application.preferences.map((p) => {
+                  const program = programs[p.programId];
+                  return (
+                    <div key={p.priority} className="rounded-xl bg-surface-50 p-4 text-sm">
+                      <span className="mr-3 font-bold text-brand-600">#{p.priority}</span>
+                      {program ? (
+                        <>
+                          <span className="font-medium text-surface-800">{program.programName}</span>
+                          <span className="mx-2 text-surface-400">•</span>
+                          <span className="text-surface-600">{program.universityName}</span>
+                        </>
+                      ) : (
+                        <>
+                          Программа: <span className="font-mono">{p.programId.slice(0, 12)}...</span> • ВУЗ:{' '}
+                          <span className="font-mono">{p.universityId.slice(0, 12)}...</span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -388,21 +419,28 @@ export function AdminApplicationDetailPage() {
             )}
           </div>
 
-          <div className="card">
+          <div className="card overflow-hidden">
             <h3 className="mb-4 font-display text-xl text-surface-800">Эссе и мотивация</h3>
-            <div className="space-y-4">
-              <div className="rounded-xl bg-surface-50 p-4">
-                <p className="mb-2 text-sm font-semibold text-surface-700">Эссе</p>
-                <p className="whitespace-pre-wrap text-sm text-surface-600">
-                  {application.essay?.trim() || 'Эссе пока не добавлено'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-surface-50 p-4">
-                <p className="mb-2 text-sm font-semibold text-surface-700">Мотивационное письмо</p>
-                <p className="whitespace-pre-wrap text-sm text-surface-600">
-                  {application.motivationLetter?.trim() || 'Мотивационное письмо пока не добавлено'}
-                </p>
-              </div>
+            <div className="space-y-3">
+              <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
+                  Эссе
+                  <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
+                  {application.essay?.trim() || <span className="text-surface-400 italic">Эссе пока не добавлено</span>}
+                </div>
+              </details>
+
+              <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
+                  Мотивационное письмо
+                  <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
+                  {application.motivationLetter?.trim() || <span className="text-surface-400 italic">Мотивационное письмо пока не добавлено</span>}
+                </div>
+              </details>
             </div>
           </div>
 

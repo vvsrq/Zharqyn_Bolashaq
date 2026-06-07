@@ -38,6 +38,6 @@ export const reviewApi = {
   },
 
   takeNext(filters?: any) {
-    return api.post<{ applicationId: string }>('/reviews/queue/take-next', filters);
+    return api.post<ReviewWorkspace>('/reviews/queue/take-next', filters);
   },
 };

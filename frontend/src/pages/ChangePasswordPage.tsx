@@ -36,7 +36,7 @@ export function ChangePasswordPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await authApi.confirmPasswordReset({ otpCode, newPassword });
+      await authApi.confirmPasswordReset({ email, otpCode, newPassword });
       toast.success('Пароль успешно изменён');
       navigate('/profile');
     } catch (err: any) {

@@ -3,6 +3,7 @@ package kz.bolashaq.authservice.controller;
 import jakarta.validation.Valid;
 import kz.bolashaq.authservice.dto.ApiResponse;
 import kz.bolashaq.authservice.dto.ChangePasswordRequest;
+import kz.bolashaq.authservice.dto.PasswordResetRequestDto;
 import kz.bolashaq.authservice.dto.UserProfileResponse;
 import kz.bolashaq.authservice.service.AuthService;
 import lombok.RequiredArgsConstructor;
@@ -24,20 +25,19 @@ public class UserController {
         return ResponseEntity.ok(authService.getUserProfile(email));
     }
 
+    // Публичный endpoint — email передаётся в теле запроса (пользователь не авторизован)
     @PostMapping("/password/request-otp")
-    public ResponseEntity<ApiResponse> requestPasswordChangeOtp(Principal principal) {
-        String email = principal.getName();
-        authService.requestPasswordChangeOtp(email);
+    public ResponseEntity<ApiResponse> requestPasswordChangeOtp(
+            @Valid @RequestBody PasswordResetRequestDto request) {
+        authService.requestPasswordChangeOtp(request.email());
         return ResponseEntity.ok(new ApiResponse("ok", "Код для смены пароля отправлен на почту."));
     }
 
+    // Публичный endpoint — email берётся из OTP-хранилища через otpCode + newPassword
     @PostMapping("/password/confirm")
     public ResponseEntity<ApiResponse> confirmPasswordChange(
-            Principal principal,
             @Valid @RequestBody ChangePasswordRequest request) {
-
-        String email = principal.getName();
-        authService.confirmPasswordChange(email, request);
+        authService.confirmPasswordChange(request.email(), request);
         return ResponseEntity.ok(new ApiResponse("ok", "Пароль успешно изменен!"));
     }
 }

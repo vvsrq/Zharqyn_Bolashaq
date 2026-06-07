@@ -33,6 +33,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        // Публичные эндпоинты сброса пароля (без JWT)
+                        .requestMatchers("/api/v1/users/password/**").permitAll()
                         // Защищён shared-secret'ом (X-Internal-Secret), а не JWT —
                         // см. TelegramLinkController.
                         .requestMatchers("/api/v1/internal/telegram/**").permitAll()

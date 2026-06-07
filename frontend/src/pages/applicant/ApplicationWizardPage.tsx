@@ -480,7 +480,7 @@ function EducationStep({ application, onDraftChange }: any) {
         </div>
         
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-4) *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-5) *</label>
           <input 
             type="number" 
             value={form.gpa} 
@@ -488,7 +488,7 @@ function EducationStep({ application, onDraftChange }: any) {
               const val = e.target.value;
               if (val === '') { update('gpa', ''); return; }
               const num = parseFloat(val);
-              update('gpa', num > 4 ? '4' : val);
+              update('gpa', num > 5 ? '5' : val);
             }} 
             className="input-field" 
             step={0.1} 
@@ -640,6 +640,13 @@ function AchievementsStep({ application, onDraftChange }: any) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // PDF validation
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      toast.error('Пожалуйста, загружайте только PDF файлы');
+      e.target.value = '';
+      return;
+    }
+
     if (!achievement.id) {
       toast.error('Сначала сохраните изменения (кнопка внизу экрана), затем прикрепите подтверждение');
       return;
@@ -788,6 +795,7 @@ function AchievementsStep({ application, onDraftChange }: any) {
                       <span>{uploadingAchievementId === achievement.id ? 'Загрузка...' : 'Загрузить файл'}</span>
                       <input 
                         type="file" 
+                        accept=".pdf"
                         className="absolute inset-0 opacity-0 cursor-pointer hidden" 
                         onChange={(e) => handleDirectEvidenceUpload(e, achievement)}
                         disabled={uploadingAchievementId === achievement.id}
@@ -1057,6 +1065,12 @@ function DocumentsStep({ application }: { application: Application }) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      toast.error('Пожалуйста, загружайте только PDF файлы');
+      e.target.value = '';
+      return;
+    }
+
     setUploadingType(type);
     try {
       await documentsApi.uploadDocument(applicationId, type, file);
@@ -1136,6 +1150,7 @@ function DocumentsStep({ application }: { application: Application }) {
                     <span>{uploadingType === mandatorySlot.type ? 'Загрузка...' : 'Загрузить файл'}</span>
                     <input 
                       type="file" 
+                      accept=".pdf"
                       className="absolute inset-0 opacity-0 cursor-pointer hidden" 
                       onChange={(e) => handleUploadDirectly(e, mandatorySlot.type as DocumentType)}
                     />

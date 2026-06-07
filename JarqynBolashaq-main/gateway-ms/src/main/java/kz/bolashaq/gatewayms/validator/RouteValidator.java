@@ -16,6 +16,9 @@ import java.util.function.Predicate;
             "/api/v1/auth/**",
             "/api/v1/catalog/**",
             "/api/v1/public/**",
+            // Публичные эндпоинты сброса пароля — пользователь не авторизован
+            "/api/v1/users/password/request-otp",
+            "/api/v1/users/password/confirm",
             // Internal endpoints защищены X-Internal-Secret на уровне сервиса —
             // JWT здесь не требуется (например telegram link consume для бота).
             "/api/v1/internal/**",
