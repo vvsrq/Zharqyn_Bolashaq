@@ -1,0 +1,222 @@
+{
+  "common": {
+    "dash": "—",
+    "loading": "Загрузка...",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "submit": "Отправить",
+    "back": "Назад",
+    "next": "Далее",
+    "continue": "Продолжить",
+    "confirm": "Подтвердить",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "search": "Поиск",
+    "close": "Закрыть",
+    "open": "Открыть",
+    "yes": "Да",
+    "no": "Нет",
+    "error": "Ошибка",
+    "success": "Успешно",
+    "tryAgain": "Попробовать снова",
+    "actions": "Действия",
+    "details": "Подробнее",
+    "expand": "Развернуть",
+    "collapse": "Свернуть",
+    "viewAll": "Смотреть все",
+    "refresh": "Обновить",
+    "characters": "{{count}} символов",
+    "language": "Язык",
+    "profile": "Профиль",
+    "logout": "Выйти",
+    "login": "Войти",
+    "register": "Регистрация",
+    "male": "Мужчина",
+    "female": "Женщина",
+    "from": "от",
+    "to": "до",
+    "all": "Все",
+    "notSet": "Не указано",
+    "noData": "Нет данных"
+  },
+  "nav": {
+    "myCabinet": "Кабинет",
+    "career": "Профориентация (AI)",
+    "catalog": "Каталог программ",
+    "checkStatus": "Проверить статус",
+    "adminApplications": "Админ заявки",
+    "monitoring": "Мониторинг",
+    "analytics": "Аналитика",
+    "review": "Review"
+  },
+  "footer": {
+    "tagline": "Платформа для получения образовательных грантов. Прозрачный и удобный процесс подачи заявок.",
+    "applicants": "Абитуриентам",
+    "catalog": "Каталог программ",
+    "checkStatus": "Проверить статус",
+    "apply": "Подать заявку",
+    "information": "Информация",
+    "about": "О программе",
+    "rules": "Правила и требования",
+    "faq": "FAQ",
+    "contacts": "Контакты",
+    "city": "г. Астана, Казахстан",
+    "rightsReserved": "Все права защищены."
+  },
+  "status": {
+    "DRAFT": "Черновик",
+    "SUBMITTED": "Отправлена",
+    "ENT_VERIFIED": "ЕНТ проверено",
+    "UNDER_REVIEW": "На рассмотрении",
+    "APPROVED": "Одобрена",
+    "REJECTED": "Отклонена",
+    "WAITING_DOCUMENTS": "Ожидание документов"
+  },
+  "event": {
+    "SUBMITTED": "Заявка отправлена",
+    "AI_ANALYSIS_COMPLETED": "AI-анализ завершён",
+    "REVIEWER_ASSIGNED": "Назначен рецензент",
+    "DOCUMENT_UPLOADED": "Загружен документ",
+    "DOCUMENT_VERIFIED": "Документ подтверждён",
+    "DOCUMENT_REJECTED": "Документ отклонён",
+    "RECOMMENDATION_GIVEN": "Рекомендация рецензента",
+    "FINAL_DECISION": "Финальное решение",
+    "COMMENT_ADDED": "Добавлен комментарий",
+    "STATUS_CHANGED": "Изменён статус",
+    "CAREER_LINKED": "Привязка профориентации"
+  },
+  "documentType": {
+    "ID_CARD": "Удостоверение личности",
+    "CERTIFICATE": "Аттестат",
+    "ENT_RESULT": "Результат ЕНТ",
+    "TRANSCRIPT": "Транскрипт",
+    "ACHIEVEMENT_EVIDENCE": "Подтверждение достижения",
+    "OTHER": "Другое"
+  },
+  "documentVerification": {
+    "PENDING": "На проверке",
+    "APPROVED": "Подтверждён",
+    "REJECTED": "Отклонён"
+  },
+  "review": {
+    "APPROVE": "Рекомендовать к одобрению",
+    "REJECT": "Рекомендовать отклонение",
+    "REQUEST_DOCUMENTS": "Запросить документы"
+  },
+  "monitoring": {
+    "ACTIVE": "Активен",
+    "ON_HOLD": "На паузе",
+    "COMPLETED": "Завершён",
+    "TERMINATED": "Прекращён"
+  },
+  "compliance": {
+    "ON_TRACK": "В норме",
+    "WARNING": "Есть риски",
+    "NON_COMPLIANT": "Не соответствует"
+  },
+  "alertStatus": {
+    "OPEN": "Открыт",
+    "ACKNOWLEDGED": "В работе",
+    "RESOLVED": "Закрыт"
+  },
+  "alertSeverity": {
+    "INFO": "Info",
+    "WARNING": "Warning",
+    "CRITICAL": "Critical"
+  },
+  "achievementCategory": {
+    "OLYMPIAD": "Олимпиада",
+    "COMPETITION": "Соревнование",
+    "SPORTS": "Спорт",
+    "SCIENCE": "Наука",
+    "PROJECT": "Проект",
+    "VOLUNTEERING": "Волонтёрство",
+    "LEADERSHIP": "Лидерство",
+    "CREATIVE": "Творчество",
+    "OTHER": "Другое"
+  },
+  "achievementLevel": {
+    "SCHOOL": "Школьный",
+    "DISTRICT": "Районный",
+    "CITY": "Городской",
+    "REGIONAL": "Областной",
+    "NATIONAL": "Республиканский",
+    "INTERNATIONAL": "Международный"
+  },
+  "achievementResult": {
+    "WINNER": "Победитель",
+    "PRIZE_WINNER": "Призёр",
+    "FIRST_PLACE": "1 место",
+    "SECOND_PLACE": "2 место",
+    "THIRD_PLACE": "3 место",
+    "FINALIST": "Финалист",
+    "PARTICIPANT": "Участник",
+    "OTHER": "Другое"
+  },
+  "socialStatus": {
+    "NONE": "Нет (на общих основаниях)",
+    "ORPHAN": "Сирота / Оставшийся без попечения",
+    "LARGE_FAMILY": "Многодетная семья",
+    "DISABILITY": "Инвалидность (1-2 группа)",
+    "LOW_INCOME": "Низкий доход",
+    "RURAL": "Сельская квота"
+  },
+  "auth": {
+    "login": {
+      "title": "Вход в систему",
+      "subtitle": "Войдите в личный кабинет",
+      "email": "Email",
+      "password": "Пароль",
+      "forgot": "Забыли пароль?",
+      "passwordPlaceholder": "Введите пароль",
+      "submit": "Войти",
+      "noAccount": "Нет аккаунта?",
+      "signUp": "Зарегистрироваться",
+      "error": "Ошибка входа"
+    },
+    "register": {
+      "title": "Регистрация",
+      "subtitle": "Создайте аккаунт для подачи заявки",
+      "firstName": "Имя",
+      "lastName": "Фамилия",
+      "patronymic": "Отчество",
+      "patronymicPlaceholder": "Необязательно",
+      "iin": "ИИН",
+      "email": "Email",
+      "password": "Пароль",
+      "passwordHint": "Минимум 8 символов",
+      "confirmPassword": "Подтвердите пароль",
+      "confirmPasswordPlaceholder": "Повторите пароль",
+      "iinHint": "{{count}}/12 цифр",
+      "iinInvalid": "ИИН должен содержать 12 цифр",
+      "passwordsMismatch": "Пароли не совпадают",
+      "submit": "Зарегистрироваться",
+      "haveAccount": "Уже есть аккаунт?",
+      "signIn": "Войти",
+      "error": "Ошибка регистрации"
+    },
+    "otp": {
+      "title": "Подтверждение email",
+      "subtitle": "Мы отправили OTP код на",
+      "fallbackTarget": "вашу почту",
+      "label": "OTP код",
+      "submit": "Подтвердить",
+      "error": "Неверный OTP код"
+    },
+    "forgot": {
+      "title": "Восстановление пароля",
+      "stepEmail": "Введите email для получения OTP кода",
+      "stepConfirm": "Введите OTP код и новый пароль",
+      "email": "Email",
+      "otp": "OTP код",
+      "newPassword": "Новый пароль",
+      "sendOtp": "Отправить OTP",
+      "submit": "Сменить пароль",
+      "backToLogin": "Вернуться к входу",
+      "otpSent": "OTP код отправлен на вашу почту",
+      "passwordChanged": "Пароль успешно изменён!",
+      "sendError": "Ошибка отправки OTP",
+      "changeError": "Ошибка смены пароля"
+    }
+  }
+}

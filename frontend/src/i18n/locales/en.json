@@ -1,0 +1,222 @@
+{
+  "common": {
+    "dash": "—",
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "submit": "Submit",
+    "back": "Back",
+    "next": "Next",
+    "continue": "Continue",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search",
+    "close": "Close",
+    "open": "Open",
+    "yes": "Yes",
+    "no": "No",
+    "error": "Error",
+    "success": "Success",
+    "tryAgain": "Try again",
+    "actions": "Actions",
+    "details": "Details",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "viewAll": "View all",
+    "refresh": "Refresh",
+    "characters": "{{count}} characters",
+    "language": "Language",
+    "profile": "Profile",
+    "logout": "Log out",
+    "login": "Log in",
+    "register": "Sign up",
+    "male": "Male",
+    "female": "Female",
+    "from": "from",
+    "to": "to",
+    "all": "All",
+    "notSet": "Not set",
+    "noData": "No data"
+  },
+  "nav": {
+    "myCabinet": "Dashboard",
+    "career": "Career guidance (AI)",
+    "catalog": "Program catalog",
+    "checkStatus": "Check status",
+    "adminApplications": "Admin applications",
+    "monitoring": "Monitoring",
+    "analytics": "Analytics",
+    "review": "Review"
+  },
+  "footer": {
+    "tagline": "Educational grants platform. A transparent and convenient application process.",
+    "applicants": "For applicants",
+    "catalog": "Program catalog",
+    "checkStatus": "Check status",
+    "apply": "Apply now",
+    "information": "Information",
+    "about": "About the program",
+    "rules": "Rules and requirements",
+    "faq": "FAQ",
+    "contacts": "Contacts",
+    "city": "Astana, Kazakhstan",
+    "rightsReserved": "All rights reserved."
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "SUBMITTED": "Submitted",
+    "ENT_VERIFIED": "UNT verified",
+    "UNDER_REVIEW": "Under review",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "WAITING_DOCUMENTS": "Awaiting documents"
+  },
+  "event": {
+    "SUBMITTED": "Application submitted",
+    "AI_ANALYSIS_COMPLETED": "AI analysis completed",
+    "REVIEWER_ASSIGNED": "Reviewer assigned",
+    "DOCUMENT_UPLOADED": "Document uploaded",
+    "DOCUMENT_VERIFIED": "Document verified",
+    "DOCUMENT_REJECTED": "Document rejected",
+    "RECOMMENDATION_GIVEN": "Reviewer recommendation",
+    "FINAL_DECISION": "Final decision",
+    "COMMENT_ADDED": "Comment added",
+    "STATUS_CHANGED": "Status changed",
+    "CAREER_LINKED": "Career profile linked"
+  },
+  "documentType": {
+    "ID_CARD": "ID card",
+    "CERTIFICATE": "School certificate",
+    "ENT_RESULT": "UNT result",
+    "TRANSCRIPT": "Transcript",
+    "ACHIEVEMENT_EVIDENCE": "Achievement evidence",
+    "OTHER": "Other"
+  },
+  "documentVerification": {
+    "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected"
+  },
+  "review": {
+    "APPROVE": "Recommend approval",
+    "REJECT": "Recommend rejection",
+    "REQUEST_DOCUMENTS": "Request documents"
+  },
+  "monitoring": {
+    "ACTIVE": "Active",
+    "ON_HOLD": "On hold",
+    "COMPLETED": "Completed",
+    "TERMINATED": "Terminated"
+  },
+  "compliance": {
+    "ON_TRACK": "On track",
+    "WARNING": "At risk",
+    "NON_COMPLIANT": "Non-compliant"
+  },
+  "alertStatus": {
+    "OPEN": "Open",
+    "ACKNOWLEDGED": "In progress",
+    "RESOLVED": "Resolved"
+  },
+  "alertSeverity": {
+    "INFO": "Info",
+    "WARNING": "Warning",
+    "CRITICAL": "Critical"
+  },
+  "achievementCategory": {
+    "OLYMPIAD": "Olympiad",
+    "COMPETITION": "Competition",
+    "SPORTS": "Sports",
+    "SCIENCE": "Science",
+    "PROJECT": "Project",
+    "VOLUNTEERING": "Volunteering",
+    "LEADERSHIP": "Leadership",
+    "CREATIVE": "Creative",
+    "OTHER": "Other"
+  },
+  "achievementLevel": {
+    "SCHOOL": "School",
+    "DISTRICT": "District",
+    "CITY": "City",
+    "REGIONAL": "Regional",
+    "NATIONAL": "National",
+    "INTERNATIONAL": "International"
+  },
+  "achievementResult": {
+    "WINNER": "Winner",
+    "PRIZE_WINNER": "Prize winner",
+    "FIRST_PLACE": "1st place",
+    "SECOND_PLACE": "2nd place",
+    "THIRD_PLACE": "3rd place",
+    "FINALIST": "Finalist",
+    "PARTICIPANT": "Participant",
+    "OTHER": "Other"
+  },
+  "socialStatus": {
+    "NONE": "None (general track)",
+    "ORPHAN": "Orphan / Without parental care",
+    "LARGE_FAMILY": "Large family",
+    "DISABILITY": "Disability (group 1-2)",
+    "LOW_INCOME": "Low income",
+    "RURAL": "Rural quota"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Access your dashboard",
+      "email": "Email",
+      "password": "Password",
+      "forgot": "Forgot password?",
+      "passwordPlaceholder": "Enter your password",
+      "submit": "Sign in",
+      "noAccount": "No account?",
+      "signUp": "Sign up",
+      "error": "Sign-in failed"
+    },
+    "register": {
+      "title": "Sign up",
+      "subtitle": "Create an account to submit an application",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "patronymic": "Patronymic",
+      "patronymicPlaceholder": "Optional",
+      "iin": "IIN",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "At least 8 characters",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Repeat password",
+      "iinHint": "{{count}}/12 digits",
+      "iinInvalid": "IIN must be 12 digits",
+      "passwordsMismatch": "Passwords don't match",
+      "submit": "Sign up",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in",
+      "error": "Sign-up failed"
+    },
+    "otp": {
+      "title": "Verify email",
+      "subtitle": "We've sent an OTP code to",
+      "fallbackTarget": "your email",
+      "label": "OTP code",
+      "submit": "Verify",
+      "error": "Invalid OTP code"
+    },
+    "forgot": {
+      "title": "Password reset",
+      "stepEmail": "Enter your email to receive an OTP code",
+      "stepConfirm": "Enter the OTP code and new password",
+      "email": "Email",
+      "otp": "OTP code",
+      "newPassword": "New password",
+      "sendOtp": "Send OTP",
+      "submit": "Change password",
+      "backToLogin": "Back to sign-in",
+      "otpSent": "OTP code sent to your email",
+      "passwordChanged": "Password updated successfully!",
+      "sendError": "Failed to send OTP",
+      "changeError": "Failed to change password"
+    }
+  }
+}

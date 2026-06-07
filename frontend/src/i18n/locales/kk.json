@@ -1,0 +1,222 @@
+{
+  "common": {
+    "dash": "—",
+    "loading": "Жүктелуде...",
+    "save": "Сақтау",
+    "cancel": "Болдырмау",
+    "submit": "Жіберу",
+    "back": "Артқа",
+    "next": "Келесі",
+    "continue": "Жалғастыру",
+    "confirm": "Растау",
+    "delete": "Жою",
+    "edit": "Өңдеу",
+    "search": "Іздеу",
+    "close": "Жабу",
+    "open": "Ашу",
+    "yes": "Иә",
+    "no": "Жоқ",
+    "error": "Қате",
+    "success": "Сәтті",
+    "tryAgain": "Қайта көріңіз",
+    "actions": "Әрекеттер",
+    "details": "Толығырақ",
+    "expand": "Жаю",
+    "collapse": "Жию",
+    "viewAll": "Барлығын көру",
+    "refresh": "Жаңарту",
+    "characters": "{{count}} таңба",
+    "language": "Тіл",
+    "profile": "Профиль",
+    "logout": "Шығу",
+    "login": "Кіру",
+    "register": "Тіркелу",
+    "male": "Ер",
+    "female": "Әйел",
+    "from": "бастап",
+    "to": "дейін",
+    "all": "Барлығы",
+    "notSet": "Көрсетілмеген",
+    "noData": "Дерек жоқ"
+  },
+  "nav": {
+    "myCabinet": "Кабинет",
+    "career": "Кәсіптік бағдар (AI)",
+    "catalog": "Бағдарламалар каталогы",
+    "checkStatus": "Мәртебені тексеру",
+    "adminApplications": "Әкімші өтінімдері",
+    "monitoring": "Мониторинг",
+    "analytics": "Аналитика",
+    "review": "Тексеру"
+  },
+  "footer": {
+    "tagline": "Білім беру гранттарын алуға арналған платформа. Өтінім берудің ашық әрі ыңғайлы үдерісі.",
+    "applicants": "Талапкерлерге",
+    "catalog": "Бағдарламалар каталогы",
+    "checkStatus": "Мәртебені тексеру",
+    "apply": "Өтінім беру",
+    "information": "Ақпарат",
+    "about": "Бағдарлама туралы",
+    "rules": "Ережелер мен талаптар",
+    "faq": "FAQ",
+    "contacts": "Байланыстар",
+    "city": "Астана қ., Қазақстан",
+    "rightsReserved": "Барлық құқықтар қорғалған."
+  },
+  "status": {
+    "DRAFT": "Қаралама",
+    "SUBMITTED": "Жіберілді",
+    "ENT_VERIFIED": "ҰБТ тексерілді",
+    "UNDER_REVIEW": "Қаралуда",
+    "APPROVED": "Мақұлданды",
+    "REJECTED": "Қабылданбады",
+    "WAITING_DOCUMENTS": "Құжаттар күтілуде"
+  },
+  "event": {
+    "SUBMITTED": "Өтінім жіберілді",
+    "AI_ANALYSIS_COMPLETED": "AI-талдау аяқталды",
+    "REVIEWER_ASSIGNED": "Сарапшы тағайындалды",
+    "DOCUMENT_UPLOADED": "Құжат жүктелді",
+    "DOCUMENT_VERIFIED": "Құжат расталды",
+    "DOCUMENT_REJECTED": "Құжат қабылданбады",
+    "RECOMMENDATION_GIVEN": "Сарапшы ұсынысы",
+    "FINAL_DECISION": "Соңғы шешім",
+    "COMMENT_ADDED": "Пікір қосылды",
+    "STATUS_CHANGED": "Мәртебе өзгерді",
+    "CAREER_LINKED": "Кәсіптік бағдар байланысы"
+  },
+  "documentType": {
+    "ID_CARD": "Жеке куәлік",
+    "CERTIFICATE": "Аттестат",
+    "ENT_RESULT": "ҰБТ нәтижесі",
+    "TRANSCRIPT": "Транскрипт",
+    "ACHIEVEMENT_EVIDENCE": "Жетістікті растау",
+    "OTHER": "Басқа"
+  },
+  "documentVerification": {
+    "PENDING": "Тексеруде",
+    "APPROVED": "Расталды",
+    "REJECTED": "Қабылданбады"
+  },
+  "review": {
+    "APPROVE": "Мақұлдауға ұсыну",
+    "REJECT": "Қабылдамауға ұсыну",
+    "REQUEST_DOCUMENTS": "Құжаттар сұрау"
+  },
+  "monitoring": {
+    "ACTIVE": "Белсенді",
+    "ON_HOLD": "Кідірісте",
+    "COMPLETED": "Аяқталды",
+    "TERMINATED": "Тоқтатылды"
+  },
+  "compliance": {
+    "ON_TRACK": "Қалыпта",
+    "WARNING": "Тәуекелдер бар",
+    "NON_COMPLIANT": "Сәйкес емес"
+  },
+  "alertStatus": {
+    "OPEN": "Ашық",
+    "ACKNOWLEDGED": "Жұмыста",
+    "RESOLVED": "Жабылды"
+  },
+  "alertSeverity": {
+    "INFO": "Info",
+    "WARNING": "Warning",
+    "CRITICAL": "Critical"
+  },
+  "achievementCategory": {
+    "OLYMPIAD": "Олимпиада",
+    "COMPETITION": "Жарыс",
+    "SPORTS": "Спорт",
+    "SCIENCE": "Ғылым",
+    "PROJECT": "Жоба",
+    "VOLUNTEERING": "Еріктілік",
+    "LEADERSHIP": "Көшбасшылық",
+    "CREATIVE": "Шығармашылық",
+    "OTHER": "Басқа"
+  },
+  "achievementLevel": {
+    "SCHOOL": "Мектеп деңгейі",
+    "DISTRICT": "Аудандық",
+    "CITY": "Қалалық",
+    "REGIONAL": "Облыстық",
+    "NATIONAL": "Республикалық",
+    "INTERNATIONAL": "Халықаралық"
+  },
+  "achievementResult": {
+    "WINNER": "Жеңімпаз",
+    "PRIZE_WINNER": "Жүлдегер",
+    "FIRST_PLACE": "1 орын",
+    "SECOND_PLACE": "2 орын",
+    "THIRD_PLACE": "3 орын",
+    "FINALIST": "Финалист",
+    "PARTICIPANT": "Қатысушы",
+    "OTHER": "Басқа"
+  },
+  "socialStatus": {
+    "NONE": "Жоқ (жалпы негізде)",
+    "ORPHAN": "Жетім / Қамқорсыз қалған",
+    "LARGE_FAMILY": "Көп балалы отбасы",
+    "DISABILITY": "Мүгедектік (1-2 топ)",
+    "LOW_INCOME": "Аз қамтылған",
+    "RURAL": "Ауылдық квота"
+  },
+  "auth": {
+    "login": {
+      "title": "Жүйеге кіру",
+      "subtitle": "Жеке кабинетке кіріңіз",
+      "email": "Email",
+      "password": "Құпиясөз",
+      "forgot": "Құпиясөзді ұмыттыңыз ба?",
+      "passwordPlaceholder": "Құпиясөзді енгізіңіз",
+      "submit": "Кіру",
+      "noAccount": "Аккаунт жоқ па?",
+      "signUp": "Тіркелу",
+      "error": "Кіру кезіндегі қате"
+    },
+    "register": {
+      "title": "Тіркелу",
+      "subtitle": "Өтінім беру үшін аккаунт жасаңыз",
+      "firstName": "Аты",
+      "lastName": "Тегі",
+      "patronymic": "Әкесінің аты",
+      "patronymicPlaceholder": "Міндетті емес",
+      "iin": "ЖСН",
+      "email": "Email",
+      "password": "Құпиясөз",
+      "passwordHint": "Кемінде 8 таңба",
+      "confirmPassword": "Құпиясөзді растаңыз",
+      "confirmPasswordPlaceholder": "Құпиясөзді қайталаңыз",
+      "iinHint": "{{count}}/12 сан",
+      "iinInvalid": "ЖСН 12 саннан тұруы керек",
+      "passwordsMismatch": "Құпиясөздер сәйкес келмейді",
+      "submit": "Тіркелу",
+      "haveAccount": "Аккаунтыңыз бар ма?",
+      "signIn": "Кіру",
+      "error": "Тіркелу қатесі"
+    },
+    "otp": {
+      "title": "Email растау",
+      "subtitle": "Біз OTP кодын жібердік:",
+      "fallbackTarget": "поштаңызға",
+      "label": "OTP коды",
+      "submit": "Растау",
+      "error": "OTP коды дұрыс емес"
+    },
+    "forgot": {
+      "title": "Құпиясөзді қалпына келтіру",
+      "stepEmail": "OTP кодын алу үшін email енгізіңіз",
+      "stepConfirm": "OTP кодын және жаңа құпиясөзді енгізіңіз",
+      "email": "Email",
+      "otp": "OTP коды",
+      "newPassword": "Жаңа құпиясөз",
+      "sendOtp": "OTP жіберу",
+      "submit": "Құпиясөзді ауыстыру",
+      "backToLogin": "Кіруге оралу",
+      "otpSent": "OTP коды поштаңызға жіберілді",
+      "passwordChanged": "Құпиясөз сәтті өзгертілді!",
+      "sendError": "OTP жіберу қатесі",
+      "changeError": "Құпиясөзді ауыстыру қатесі"
+    }
+  }
+}
