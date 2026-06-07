@@ -10,8 +10,6 @@ import {
   Trash2,
   MessageSquare,
   Loader2,
-  ChevronDown,
-  ChevronRight,
   User as UserIcon,
 } from 'lucide-react';
 import { adminApi } from '@/api/admin';
@@ -65,19 +63,18 @@ export function ManagerAiAssistant() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
 
-  // Открытие по Cmd/Ctrl+K
+  // Открывается через кастомное событие из SearchModal (вкладка AI)
   useEffect(() => {
-    const handler = (e: globalThis.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsOpen((v) => !v);
-      }
-      if (e.key === 'Escape' && isOpen) {
-        setIsOpen(false);
-      }
+    const handleOpenAi = () => setIsOpen(true);
+    const handleKeydown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) setIsOpen(false);
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    document.addEventListener('open-ai-search', handleOpenAi);
+    window.addEventListener('keydown', handleKeydown);
+    return () => {
+      document.removeEventListener('open-ai-search', handleOpenAi);
+      window.removeEventListener('keydown', handleKeydown);
+    };
   }, [isOpen]);
 
   // При открытии — фокус и подгрузка списка чатов
@@ -385,7 +382,6 @@ function MessageBubble({
   onOpenApp: (id: string) => void;
 }) {
   const { t } = useTranslation();
-  const [showSql, setShowSql] = useState(false);
   const isUser = message.role === 'user';
 
   if (isUser) {
@@ -459,26 +455,7 @@ function MessageBubble({
           </div>
         )}
 
-        {message.sql_used && (
-          <div className="rounded-lg border border-surface-200 bg-surface-50/60">
-            <button
-              onClick={() => setShowSql((v) => !v)}
-              className="flex w-full items-center gap-1 px-2.5 py-1.5 text-left text-xs font-medium text-surface-500 hover:text-surface-700"
-            >
-              {showSql ? (
-                <ChevronDown className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronRight className="h-3.5 w-3.5" />
-              )}
-              {t('admin.aiAssistant.sqlToggle')}
-            </button>
-            {showSql && (
-              <pre className="overflow-x-auto px-3 pb-2 pt-1 text-[11px] leading-snug text-surface-700">
-                {message.sql_used}
-              </pre>
-            )}
-          </div>
-        )}
+        {/* SQL query intentionally hidden from UI — internal implementation detail */}
       </div>
     </div>
   );

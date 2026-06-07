@@ -103,5 +103,25 @@ NOTES:
 
 
 async def ensure_safe_view(engine: AsyncEngine) -> None:
-    async with engine.begin() as conn:
-        await conn.execute(text(SAFE_VIEW_DDL))
+    """
+    Проверяет, что view `applications_safe` существует и доступна AI-сервису.
+    View создаётся в infra/postgres/init/01-init-ai-user.sh суперпользователем.
+    Конкретно AI-сервис не имеет прав CREATE на схеме public.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    async with engine.connect() as conn:
+        result = await conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.views "
+                "WHERE table_schema = 'public' AND table_name = 'applications_safe'"
+            )
+        )
+        if result.fetchone():
+            logger.info("applications_safe view is ready")
+        else:
+            logger.error(
+                "applications_safe view does NOT exist! "
+                "Run the SQL from infra/postgres/init/01-init-ai-user.sh as superuser "
+                "or execute: CREATE VIEW public.applications_safe AS ...; GRANT SELECT ON public.applications_safe TO ai_service;"
+            )
