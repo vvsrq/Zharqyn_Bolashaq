@@ -438,6 +438,84 @@
       "rejectReason": "Reason for rejecting the document?"
     }
   },
+  "career": {
+    "landing": {
+      "title": "Not sure where to apply?",
+      "subtitle": "Our AI coach helps identify your strengths and suggests the perfect study directions.",
+      "testTitle": "Take a structured test",
+      "testDesc": "Answer a series of questions about your interests, strengths, and favorite subjects. The most accurate result.",
+      "textTitle": "Describe in your own words",
+      "textDesc": "Write freely about your hobbies and interests. AI will analyze your text in 1 minute."
+    },
+    "text": {
+      "title": "Tell us about yourself",
+      "subtitle": "AI will analyze your interests and suggest professions",
+      "placeholder": "I love tinkering with hardware, building PCs, and I write a bit of Python. Math is easy at school, but I hate chemistry...",
+      "clarifying": "Clarifying questions from AI:",
+      "clarifyingHint": "Add your answers to the text field above and press the button again.",
+      "charCount": "{{count}} characters",
+      "analyze": "Analyze",
+      "tooShort": "Please write a bit more (at least 30 characters)",
+      "askClarify": "AI is asking for clarification!",
+      "analyzeError": "An error occurred during analysis"
+    },
+    "test": {
+      "title": "Career guidance test",
+      "stepLabel": "Step {{step}} of 4",
+      "step1": "1. What interests you?",
+      "step2": "2. Your strengths?",
+      "step3": "3. Favorite school subjects?",
+      "step4": "4. Which work style suits you best?",
+      "selectPersonality": "Select a personality type",
+      "analyzeError": "Failed to analyze results",
+      "submit": "Get results",
+      "personalityAnalytical": "Quiet analyst (I like working with data and code in silence)",
+      "personalityLeader": "Sociable leader (I enjoy leading and managing people)",
+      "personalityCreative": "Creative solo (I prefer creating visuals/texts)",
+      "personalityTeam": "Pragmatic team player (I solve problems in groups, result-oriented)",
+      "interests": ["Programming", "Mathematics", "Biology and medicine", "Art and design", "Sports", "Economics", "History", "Languages", "Engineering", "Communication", "Writing", "Music"],
+      "strengths": ["Analytical thinking", "Creativity", "Organization skills", "Communication", "Attention to detail", "Leadership", "Persuasion", "Quick learner"],
+      "subjects": ["Algebra", "Geometry", "Physics", "Chemistry", "Biology", "History", "Literature", "Foreign languages", "Computer science", "Geography"],
+      "back": "Back",
+      "next": "Next"
+    },
+    "results": {
+      "title": "Your ideal directions",
+      "topChoice": "Top choice",
+      "choose": "Choose this",
+      "modalTitle": "Build the perfect application",
+      "modalIntro": "We'll generate a motivation letter draft for the direction",
+      "modalIntroTail": ". To make it unique, add a couple of facts about yourself (optional):",
+      "story": "Your personal experience or story (briefly)",
+      "storyPlaceholder": "E.g.: As a kid, I disassembled my dad's computer...",
+      "goal": "Your long-term goal",
+      "goalPlaceholder": "E.g.: I want to launch my own AI startup...",
+      "generate": "Generate draft and continue",
+      "generateError": "Failed to generate motivation letter"
+    },
+    "handoff": {
+      "title": "Application draft",
+      "directionLabel": "Direction: {{direction}}",
+      "unknownDirection": "Unknown direction",
+      "aiBadge": "AI has generated a base for your motivation letter",
+      "hint": "You can edit the text right now or later in the application form.",
+      "createApplication": "Create application",
+      "success": "Application created! Fill in the remaining fields.",
+      "error": "Failed to create application"
+    },
+    "widget": {
+      "trigger": "Need help choosing?",
+      "title": "AI Career Advisor",
+      "intro": "Hi! I'm the Zharqyn Bolashaq AI assistant. Tell me about your interests and I'll help you pick a profession.",
+      "messagePlaceholder": "Write a message..."
+    },
+    "faq": {
+      "trigger": "Platform questions?",
+      "title": "FAQ Support",
+      "intro": "Hello! I know everything about grant rules, deadlines and requirements. How can I help?",
+      "messagePlaceholder": "Ask a question..."
+    }
+  },
   "auth": {
     "login": {
       "title": "Sign in",

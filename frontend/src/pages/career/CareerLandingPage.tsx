@@ -1,18 +1,17 @@
-// src/pages/career/CareerLandingPage.tsx
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Target, FileText, BrainCircuit } from 'lucide-react';
 
 export function CareerLandingPage() {
+  const { t } = useTranslation();
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
       <div className="mb-12 text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50">
           <BrainCircuit className="h-8 w-8 text-brand-600" />
         </div>
-        <h1 className="font-display text-4xl text-surface-900">Не уверены, куда поступить?</h1>
-        <p className="mt-4 text-lg text-surface-500">
-          Наш AI-коуч поможет определить ваши сильные стороны и подберет идеальные направления.
-        </p>
+        <h1 className="font-display text-4xl text-surface-900">{t('career.landing.title')}</h1>
+        <p className="mt-4 text-lg text-surface-500">{t('career.landing.subtitle')}</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -23,10 +22,8 @@ export function CareerLandingPage() {
           <div className="mb-6 inline-flex rounded-2xl bg-brand-100 p-4 text-brand-700 transition-transform group-hover:scale-110">
             <Target className="h-8 w-8" />
           </div>
-          <h2 className="font-display text-2xl text-surface-900">Пройти структурированный тест</h2>
-          <p className="mt-3 text-surface-600">
-            Ответьте на серию вопросов о ваших интересах, сильных сторонах и любимых предметах. Самый точный результат.
-          </p>
+          <h2 className="font-display text-2xl text-surface-900">{t('career.landing.testTitle')}</h2>
+          <p className="mt-3 text-surface-600">{t('career.landing.testDesc')}</p>
         </Link>
 
         <Link
@@ -36,10 +33,8 @@ export function CareerLandingPage() {
           <div className="mb-6 inline-flex rounded-2xl bg-surface-100 p-4 text-surface-600 transition-transform group-hover:scale-110">
             <FileText className="h-8 w-8" />
           </div>
-          <h2 className="font-display text-2xl text-surface-900">Описать своими словами</h2>
-          <p className="mt-3 text-surface-500">
-            Напишите в свободной форме о своих увлечениях и хобби. ИИ проанализирует текст за 1 минуту.
-          </p>
+          <h2 className="font-display text-2xl text-surface-900">{t('career.landing.textTitle')}</h2>
+          <p className="mt-3 text-surface-500">{t('career.landing.textDesc')}</p>
         </Link>
       </div>
     </div>
