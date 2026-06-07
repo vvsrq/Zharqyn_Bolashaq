@@ -241,7 +241,9 @@
     "empty": "No programs found",
     "emptyHint": "Try changing search filters",
     "grants": "{{count}} grants",
-    "passingScore": "Passing score"
+    "passingScore": "Passing score",
+    "perPage": "Per page:",
+    "pageOf": "Page {{current}} of {{total}}"
   },
   "checkStatus": {
     "title": "Check application status",

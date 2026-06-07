@@ -241,7 +241,9 @@
     "empty": "Бағдарламалар табылмады",
     "emptyHint": "Іздеу параметрлерін өзгертіп көріңіз",
     "grants": "{{count}} грант",
-    "passingScore": "Өту балы"
+    "passingScore": "Өту балы",
+    "perPage": "Бір бетте:",
+    "pageOf": "{{total}} ішінен {{current}} бет"
   },
   "checkStatus": {
     "title": "Өтінім мәртебесін тексеру",

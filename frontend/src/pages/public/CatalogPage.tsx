@@ -18,6 +18,7 @@ export function CatalogPage() {
   const [entProfile, setEntProfile] = useState('');
   const [minScore] = useState<number | undefined>();
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(24);
 
   useEffect(() => {
     catalogApi.getFilters().then((r) => setFilters(r.data)).catch(() => {});
@@ -25,7 +26,7 @@ export function CatalogPage() {
 
   useEffect(() => {
     loadPrograms();
-  }, [page, region, entProfile, minScore]);
+  }, [page, pageSize, region, entProfile, minScore]);
 
   const loadPrograms = async () => {
     setLoading(true);
@@ -36,7 +37,7 @@ export function CatalogPage() {
         entProfile: entProfile || undefined,
         minScore,
         page,
-        limit: 12,
+        limit: pageSize,
       });
       setPrograms(data);
     } catch {
@@ -50,6 +51,11 @@ export function CatalogPage() {
     e.preventDefault();
     setPage(0);
     loadPrograms();
+  };
+
+  const handlePageChange = (p: number) => {
+    setPage(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -111,9 +117,27 @@ export function CatalogPage() {
         </div>
       ) : programs && programs.content.length > 0 ? (
         <>
-          <p className="mb-6 text-sm text-surface-500">
-            {t('catalog.found', { count: programs.totalElements })}
-          </p>
+          <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-surface-500">
+              {t('catalog.found', { count: programs.totalElements })}
+            </p>
+            <label className="flex items-center gap-2 text-sm text-surface-500">
+              {t('catalog.perPage')}
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(0);
+                }}
+                className="rounded-lg border border-surface-200 bg-white px-2 py-1 text-sm text-surface-700 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              >
+                <option value={12}>12</option>
+                <option value={24}>24</option>
+                <option value={48}>48</option>
+                <option value={96}>96</option>
+              </select>
+            </label>
+          </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {programs.content.map((program) => (
@@ -124,8 +148,11 @@ export function CatalogPage() {
           <Pagination
             page={programs.page}
             totalPages={programs.totalPages}
-            onPageChange={setPage}
+            onPageChange={handlePageChange}
           />
+          <p className="mt-3 text-center text-xs text-surface-400">
+            {t('catalog.pageOf', { current: programs.page + 1, total: programs.totalPages })}
+          </p>
         </>
       ) : (
         <div className="rounded-2xl bg-surface-50 py-16 text-center">
