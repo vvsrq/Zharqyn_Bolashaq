@@ -59,12 +59,18 @@ public class AdminService {
     }
 
     @Transactional
-    public void updateStatus(UUID id, ApplicationStatus newStatus, UUID adminId) {
+    public void updateStatus(UUID id, ApplicationStatus newStatus, String comment, UUID adminId) { 
         Application app = applicationRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("Заявка не найдена: " + id));
         ApplicationStatus prev = app.getStatus();
         log.info("Смена статуса заявки {}: {} → {}", id, prev, newStatus);
+        
         app.setStatus(newStatus);
+        
+        if (comment != null && !comment.isBlank()) {
+            app.setComment(comment);
+        }
+        
         applicationRepository.save(app);
 
         applicationEventPublisher.publish(ApplicationEvent.builder()
@@ -74,6 +80,7 @@ public class AdminService {
                 .actorRole("ADMIN")
                 .fromStatus(prev == null ? null : prev.name())
                 .toStatus(newStatus.name())
+                .comment(comment) 
                 .build());
     }
 
@@ -90,7 +97,8 @@ public class AdminService {
                 .eventType(ApplicationEventType.COMMENT_ADDED)
                 .actorId(adminId)
                 .actorRole("ADMIN")
-                .comment(comment)
+                .comment(comment) 
+                .toStatus(app.getStatus().name()) 
                 .payload(Map.of("source", "admin"))
                 .build());
     }
