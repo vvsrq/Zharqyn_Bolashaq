@@ -415,7 +415,11 @@
       "deleteError": "Delete error",
       "downloadError": "Failed to download document",
       "loadError": "Failed to load documents",
-      "pdfOnly": "Please upload PDF files only"
+      "pdfOnly": "Please upload PDF files only",
+      "additionalTitle": "Additional documents",
+      "additionalSubtitle": "If needed, upload additional documents requested by the admissions office.",
+      "addDocument": "Add document",
+      "noAdditional": "No additional documents uploaded"
     },
     "review": {
       "title": "Review your data",
@@ -457,7 +461,8 @@
       "success": "Application submitted successfully!",
       "error": "Submit error",
       "submit": "Submit application"
-    }
+    },
+    "lockedNotice": "The application is in \"Waiting for documents\" status. Other sections are locked — please upload the requested documents in the Documents tab."
   },
   "applicant": {
     "dashboard": {

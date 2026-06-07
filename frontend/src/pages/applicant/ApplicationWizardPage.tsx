@@ -31,6 +31,7 @@ import {
   Trash2,
   Plus,
   Download,
+  Lock,
 } from 'lucide-react';
 import { DOCUMENT_VERIFICATION_COLORS, downloadBlob } from '@/utils/helpers';
 import type { DocumentType } from '@/types';
@@ -49,6 +50,7 @@ const STEP_DEFS = [
 ];
 
 const LAST_STEP_INDEX = STEP_DEFS.length - 1;
+const DOCUMENTS_STEP_INDEX = STEP_DEFS.findIndex((s) => s.id === 'documents');
 
 type AchievementDraft = {
   id?: string;
@@ -119,9 +121,15 @@ export function ApplicationWizardPage() {
   const [dirtyDrafts, setDirtyDrafts] = useState<Record<string, any>>({});
   const isDirty = Object.keys(dirtyDrafts).length > 0;
 
+  const isWaitingDocuments = application?.status === 'WAITING_DOCUMENTS';
+
   useEffect(() => {
     loadApplication(true);
   }, [id]);
+
+  useEffect(() => {
+    if (isWaitingDocuments) setStep(DOCUMENTS_STEP_INDEX);
+  }, [isWaitingDocuments]);
 
   const handleDraftChange = (section: string, payload: any) => {
     setDirtyDrafts((prev) => ({ ...prev, [section]: payload }));
@@ -184,21 +192,33 @@ export function ApplicationWizardPage() {
     <div>
       <div className="mb-8">
         <h1 className="mb-6 font-display text-3xl text-surface-900">{t('wizard.title')}</h1>
+
+        {isWaitingDocuments && (
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>{t('wizard.lockedNotice')}</p>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 overflow-x-auto pb-2">
           {STEP_DEFS.map((s, idx) => {
             const Icon = s.icon;
             const isActive = idx === step;
+            const isLocked = isWaitingDocuments && idx !== DOCUMENTS_STEP_INDEX;
             return (
               <div key={s.id} className="flex items-center">
                 <button
-                  onClick={() => setStep(idx)}
+                  onClick={() => !isLocked && setStep(idx)}
+                  disabled={isLocked}
                   className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all ${
                     isActive
                       ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/25'
+                      : isLocked
+                      ? 'cursor-not-allowed bg-surface-50 text-surface-300'
                       : 'bg-surface-100 text-surface-600 hover:bg-surface-200 hover:text-surface-900'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  {isLocked ? <Lock className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
                   <span className="hidden sm:inline">{t(`wizard.steps.${s.key}`)}</span>
                 </button>
                 {idx < STEP_DEFS.length - 1 && (
@@ -220,6 +240,7 @@ export function ApplicationWizardPage() {
         <div className={step === 6 ? 'block' : 'hidden'}><ReviewStep application={application} /></div>
       </div>
 
+      {!isWaitingDocuments && (
       <div className="mt-6 flex items-center justify-between bg-white p-4 rounded-2xl border border-surface-200 shadow-sm">
         <button
           onClick={() => setStep(Math.max(0, step - 1))}
@@ -250,6 +271,7 @@ export function ApplicationWizardPage() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -1068,6 +1090,9 @@ function DocumentsStep({ application }: { application: Application }) {
     }
   };
 
+  const mandatoryTypes = MANDATORY_DOCS.map((d) => d.type);
+  const additionalDocs = documents.filter((d) => !mandatoryTypes.includes(d.type) && d.type !== 'ACHIEVEMENT_EVIDENCE');
+
   if (loading) return <div className="py-12 text-center"><Spinner className="mx-auto h-8 w-8 text-brand-600" /></div>;
 
   return (
@@ -1121,6 +1146,48 @@ function DocumentsStep({ application }: { application: Application }) {
             </div>
           );
         })}
+      </div>
+
+      <div className="mt-8">
+        <h3 className="mb-1 font-display text-lg text-surface-800">{t('wizard.documents.additionalTitle')}</h3>
+        <p className="mb-4 text-sm text-surface-500">{t('wizard.documents.additionalSubtitle')}</p>
+
+        {additionalDocs.length > 0 ? (
+          <div className="space-y-2">
+            {additionalDocs.map((doc) => (
+              <div key={doc.id} className="flex items-center justify-between rounded-xl border border-surface-200 bg-surface-50/50 px-5 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-surface-800">{doc.fileName}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']}`}>
+                    {t(`documentVerification.${doc.verificationStatus || 'PENDING'}`)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => handleDownload(doc)} className="rounded-lg p-2 text-brand-500 hover:bg-brand-50 hover:text-brand-700">
+                    <Download className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => handleDelete(doc.id)} className="rounded-lg p-2 text-red-400 hover:bg-red-50 hover:text-red-600">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-surface-400">{t('wizard.documents.noAdditional')}</p>
+        )}
+
+        <label className="btn-secondary mt-4 cursor-pointer relative overflow-hidden inline-flex items-center gap-2">
+          {uploadingType === 'OTHER' ? <Spinner className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          <span>{uploadingType === 'OTHER' ? t('wizard.documents.uploading') : t('wizard.documents.addDocument')}</span>
+          <input
+            type="file"
+            accept=".pdf"
+            className="absolute inset-0 opacity-0 cursor-pointer hidden"
+            onChange={(e) => handleUploadDirectly(e, 'OTHER')}
+            disabled={uploadingType === 'OTHER'}
+          />
+        </label>
       </div>
     </div>
   );
