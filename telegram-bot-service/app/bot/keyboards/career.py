@@ -1,30 +1,49 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from app.config import settings
+from app.i18n import t
 
-BASE_URL=settings.BASE_URL
+BASE_URL = settings.BASE_URL
 
-def get_interests_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💻 Технологии и IT", callback_data="ans_tech")],[InlineKeyboardButton(text="👥 Общение и помощь людям", callback_data="ans_people")],[InlineKeyboardButton(text="🎨 Творчество и дизайн", callback_data="ans_art")],[InlineKeyboardButton(text="🔬 Наука и исследования", callback_data="ans_science")]
+
+def get_interests_kb(lang: str = "ru") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t("kb_tech", lang),    callback_data="ans_tech")],
+        [InlineKeyboardButton(text=t("kb_people", lang),  callback_data="ans_people")],
+        [InlineKeyboardButton(text=t("kb_art", lang),     callback_data="ans_art")],
+        [InlineKeyboardButton(text=t("kb_science", lang), callback_data="ans_science")],
     ])
 
-def get_strengths_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🧩 Логика и анализ", callback_data="ans_logic")],[InlineKeyboardButton(text="💡 Генерация идей", callback_data="ans_ideas")],
-        [InlineKeyboardButton(text="📢 Лидерство и управление", callback_data="ans_leadership")],[InlineKeyboardButton(text="✅ Внимательность к деталям", callback_data="ans_details")]
+
+def get_strengths_kb(lang: str = "ru") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t("kb_logic", lang),      callback_data="ans_logic")],
+        [InlineKeyboardButton(text=t("kb_ideas", lang),      callback_data="ans_ideas")],
+        [InlineKeyboardButton(text=t("kb_leadership", lang), callback_data="ans_leadership")],
+        [InlineKeyboardButton(text=t("kb_details", lang),    callback_data="ans_details")],
     ])
 
-def get_subjects_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🧮 Математика / Физика", callback_data="ans_math")],
-        [InlineKeyboardButton(text="📚 Литература / Языки", callback_data="ans_languages")],[InlineKeyboardButton(text="🌍 Биология / Химия / География", callback_data="ans_nature")],[InlineKeyboardButton(text="📜 История / Обществознание", callback_data="ans_humanities")]
+
+def get_subjects_kb(lang: str = "ru") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t("kb_math", lang),       callback_data="ans_math")],
+        [InlineKeyboardButton(text=t("kb_languages", lang),  callback_data="ans_languages")],
+        [InlineKeyboardButton(text=t("kb_nature", lang),     callback_data="ans_nature")],
+        [InlineKeyboardButton(text=t("kb_humanities", lang), callback_data="ans_humanities")],
     ])
 
-def get_personality_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Тихо и вдумчиво (Интроверт)", callback_data="ans_introvert")],[InlineKeyboardButton(text="Активно и в команде (Экстраверт)", callback_data="ans_extrovert")],[InlineKeyboardButton(text="По ситуации (Амбиверт)", callback_data="ans_ambivert")]
+
+def get_personality_kb(lang: str = "ru") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t("kb_introvert", lang), callback_data="ans_introvert")],
+        [InlineKeyboardButton(text=t("kb_extrovert", lang), callback_data="ans_extrovert")],
+        [InlineKeyboardButton(text=t("kb_ambivert", lang),  callback_data="ans_ambivert")],
     ])
 
-def get_final_web_kb() -> InlineKeyboardMarkup:
-    # Кнопка для перехода на сайт после получения результата
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-            text="🌐 Перейти на сайт для подачи заявки", 
-            url=f"{BASE_URL}/career/results?source=tg"
+
+def get_final_web_kb(lang: str = "ru") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text=t("career_site_btn", lang),
+            url=f"{BASE_URL}/career"
         )]
     ])

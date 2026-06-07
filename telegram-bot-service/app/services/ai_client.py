@@ -4,14 +4,15 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-async def submit_career_test(answers: dict) -> dict | None:
+async def submit_career_test(answers: dict, language: str = "ru") -> dict | None:
     """
     Отправляет ответы пользователя в AI-сервис и возвращает полный результат с направлениями и summary.
     """
     url = f"{settings.AI_SERVICE_BASE_URL}/api/v1/career/ai/test/submit"
     
     payload = {
-        "answers": answers
+        "answers": answers,
+        "language": language
     }
 
     async with httpx.AsyncClient() as client:

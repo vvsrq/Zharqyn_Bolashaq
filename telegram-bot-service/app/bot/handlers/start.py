@@ -4,38 +4,35 @@ from aiogram.filters import CommandStart, CommandObject
 
 from app.services.backend_client import consume_link_token
 from app.storage.link_store import save_link
+from app.bot.handlers.lang import get_start_lang_kb
+from app.i18n import t
 
 router = Router(name="start_router")
 
+
 @router.message(CommandStart())
-async def cmd_start(message: Message, command: CommandObject):
-    # Если есть аргументы после /start (тот самый token)
+async def cmd_start(message: Message, command: CommandObject, user_lang: str):
     if command.args:
+        # Привязка аккаунта по токену
         token = command.args.strip()
-        await message.answer("🔄 Проверяю токен привязки...")
-        
+        await message.answer(t("checking_token", user_lang))
+
         user_data = await consume_link_token(token)
-        
+
         if user_data and user_data.get("userId"):
-            # Сохраняем в Redis
             await save_link(
                 tg_id=message.from_user.id,
                 user_id=user_data["userId"],
                 email=user_data["email"]
             )
             await message.answer(
-                f"✅ <b>Аккаунт успешно привязан!</b>\n\n"
-                f"Ваш профиль: <code>{html.quote(user_data['email'])}</code>\n\n"
-                f"Теперь вы будете получать уведомления о статусе заявок сюда. "
-                f"Используйте /status для проверки текущих заявок или /career для прохождения профориентации."
+                t("account_linked", user_lang, email=html.quote(user_data["email"]))
             )
         else:
-            await message.answer("❌ <b>Ошибка:</b> Токен недействителен или его срок действия истёк.\n\nПожалуйста, сгенерируйте новую ссылку в личном кабинете на сайте.")
+            await message.answer(t("token_invalid", user_lang))
     else:
-        # Обычный /start без токена
+        # Первый вход — показываем мультиязычное приветствие с выбором языка
         await message.answer(
-            "👋 Привет! Я бот Zharqyn Bolashaq.\n\n"
-            "Чтобы я мог присылать вам статусы по заявкам, привяжите свой аккаунт. "
-            "Для этого зайдите в личный кабинет на сайте и нажмите кнопку <b>«Привязать Telegram»</b>.\n\n"
-            "Вы также можете пройти профориентацию прямо здесь: /career"
+            t("lang_greeting", "ru"),   # ключ одинаков во всех 3, содержит все 3 языка сразу
+            reply_markup=get_start_lang_kb()
         )

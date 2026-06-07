@@ -33,3 +33,14 @@ async def get_tg_id_by_user_id(user_id: str) -> int | None:
     if tg_id_str:
         return int(tg_id_str)
     return None
+
+
+async def save_lang(tg_id: int, lang: str) -> None:
+    """Сохраняет выбранный пользователем язык (ru / kz / en)."""
+    await redis_client.set(f"tg_user_lang:{tg_id}", lang)
+
+
+async def get_lang(tg_id: int) -> str:
+    """Возвращает язык пользователя. По умолчанию — 'ru'."""
+    lang = await redis_client.get(f"tg_user_lang:{tg_id}")
+    return lang if lang in ("ru", "kz", "en") else "ru"

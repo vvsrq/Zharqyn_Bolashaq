@@ -30,14 +30,16 @@ async def consume_link_token(token: str) -> dict | None:
             return None
 
 
-async def get_user_applications(user_id: str) -> list | None:
+async def get_user_applications(user_id: str, user_email: str = "") -> list | None:
     """
     Запрашивает список заявок пользователя.
+    Требует X-User-Id + X-User-Email — gateway проверяет оба заголовка.
     """
     url = f"{settings.BACKEND_BASE_URL}/api/v1/applications/me"
     headers = {
         "X-Internal-Secret": settings.APP_INTERNAL_SECRET,
-        "X-User-Id": user_id
+        "X-User-Id": user_id,
+        "X-User-Email": user_email,
     }
 
     async with httpx.AsyncClient() as client:
@@ -46,7 +48,7 @@ async def get_user_applications(user_id: str) -> list | None:
             if response.status_code == 200:
                 return response.json()
             else:
-                logger.error(f"Backend error {response.status_code}")
+                logger.error(f"Backend error {response.status_code}: {response.text}")
                 return None
         except httpx.RequestError as e:
             logger.error(f"Network error: {e}")
@@ -81,24 +83,30 @@ async def get_application_owner(application_id: str) -> dict | None:
             return None
 
 
-async def create_draft_application(user_id: str, data: dict) -> str | None:
+async def create_draft_application(user_id: str, user_email: str) -> str | None:
     """
-    Создает черновик заявки через Backend.
+    Создаёт черновик заявки через реальный gateway-endpoint:
+    POST /api/v1/applications
+    Аутентификация — через X-User-Id + X-User-Email + X-Internal-Secret.
+    Возвращает ID созданной заявки или None при ошибке.
     """
-    url = f"{settings.BACKEND_BASE_URL}/api/v1/applications/telegram-draft"
+    url = f"{settings.BACKEND_BASE_URL}/api/v1/applications"
     headers = {
         "X-Internal-Secret": settings.APP_INTERNAL_SECRET,
-        "X-User-Id": user_id
+        "X-User-Id": user_id,
+        "X-User-Email": user_email,
+        "X-User-Roles": "ROLE_USER",
     }
 
     async with httpx.AsyncClient() as client:
         try:
-            response = await client.post(url, json=data, headers=headers, timeout=10.0)
+            response = await client.post(url, headers=headers, timeout=10.0)
             if response.status_code in (200, 201):
                 result = response.json()
-                return result.get("applicationId")
+                # ApplicationSummaryResponse возвращает поле "id"
+                return str(result.get("id"))
             else:
-                logger.error(f"Failed to create draft: {response.status_code}")
+                logger.error(f"Failed to create draft: {response.status_code} — {response.text}")
                 return None
         except httpx.RequestError as e:
             logger.error(f"Network error: {e}")
