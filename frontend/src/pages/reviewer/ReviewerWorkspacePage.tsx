@@ -157,26 +157,25 @@ export function ReviewerWorkspacePage() {
             <p className="text-sm"><b>ЕНТ:</b> {app.education?.entScore}/140</p>
           </div>
 
-          <div id="data-achievements" className="card transition-all duration-500">
+          <div id="data-achievements" className="card transition-all duration-500 overflow-hidden">
             <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Достижения</h3>
             {app.achievements?.length ? app.achievements.map((ach, i) => (
-              <div key={i} className="mb-2 pb-2 border-b border-surface-100 last:border-0 text-sm">
+              <div key={i} className="mb-2 pb-2 border-b border-surface-100 last:border-0 text-sm break-words">
                 <b>{ach.title}</b> ({ach.year})<br/>
                 <span className="text-surface-500">{ach.description}</span>
               </div>
             )) : <p className="text-sm text-surface-400">Нет достижений</p>}
           </div>
 
-          <div id="data-narrative" className="card transition-all duration-500">
+          <div id="data-narrative" className="card transition-all duration-500 overflow-hidden">
             <h3 className="font-semibold text-surface-800 mb-3 uppercase tracking-wider text-xs">Эссе и мотивация</h3>
             <div className="space-y-3">
-                //
               <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
                   Эссе кандидата
                   <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
                 </summary>
-                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap leading-relaxed">
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
                   {app.essay?.trim() || <span className="text-surface-400 italic">Эссе не добавлено</span>}
                 </div>
               </details>
@@ -186,11 +185,11 @@ export function ReviewerWorkspacePage() {
                   Мотивационное письмо
                   <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
                 </summary>
-                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap leading-relaxed">
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
                   {app.motivationLetter?.trim() || <span className="text-surface-400 italic">Мотивационное письмо не добавлено</span>}
                 </div>
               </details>
-              
+
             </div>
           </div>
         </div>

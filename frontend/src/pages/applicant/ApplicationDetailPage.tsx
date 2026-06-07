@@ -16,6 +16,7 @@ import {
   EVENT_TYPE_LABELS,
   downloadBlob,
   formatDateTime,
+  formatGender,
   STATUS_LABELS,
   STATUS_COLORS
 } from '@/utils/helpers';
@@ -141,7 +142,7 @@ export function ApplicationDetailPage() {
               <div className="flex justify-between"><dt className="text-surface-500">ФИО</dt><dd>{pd.firstName} {pd.lastName} {pd.patronymic}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">ИИН</dt><dd className="font-mono">{application.iin}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">Дата рождения</dt><dd>{pd.birthDate}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Пол</dt><dd>{pd.gender}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">Пол</dt><dd>{formatGender(pd.gender)}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">Телефон</dt><dd>{pd.phone}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">Город</dt><dd>{pd.city}</dd></div>
               <div className="flex justify-between"><dt className="text-surface-500">Адрес</dt><dd>{pd.address}</dd></div>
