@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { reviewApi } from '@/api/review';
 import { documentsApi } from '@/api/documents';
-import { useDocumentUrl } from '@/hooks/useDocumentUrl';
 import { DocumentPreviewItem } from '@/components/review/DocumentPreviewItem';
 import { AiAnalysisCard } from '@/components/review/AiAnalysisCard';
 import { PageLoader, Spinner } from '@/components/ui';

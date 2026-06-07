@@ -1,4 +1,3 @@
-import { Spinner } from '@/components/ui';
 import { DOCUMENT_VERIFICATION_COLORS, DOCUMENT_VERIFICATION_LABELS } from '@/utils/helpers';
 import type { ReviewWorkspace } from '@/types';
 import { Download } from 'lucide-react';
