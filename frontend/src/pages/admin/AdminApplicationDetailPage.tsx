@@ -419,21 +419,28 @@ export function AdminApplicationDetailPage() {
             )}
           </div>
 
-          <div className="card">
+          <div className="card overflow-hidden">
             <h3 className="mb-4 font-display text-xl text-surface-800">Эссе и мотивация</h3>
-            <div className="space-y-4">
-              <div className="rounded-xl bg-surface-50 p-4">
-                <p className="mb-2 text-sm font-semibold text-surface-700">Эссе</p>
-                <p className="whitespace-pre-wrap text-sm text-surface-600">
-                  {application.essay?.trim() || 'Эссе пока не добавлено'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-surface-50 p-4">
-                <p className="mb-2 text-sm font-semibold text-surface-700">Мотивационное письмо</p>
-                <p className="whitespace-pre-wrap text-sm text-surface-600">
-                  {application.motivationLetter?.trim() || 'Мотивационное письмо пока не добавлено'}
-                </p>
-              </div>
+            <div className="space-y-3">
+              <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
+                  Эссе
+                  <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
+                  {application.essay?.trim() || <span className="text-surface-400 italic">Эссе пока не добавлено</span>}
+                </div>
+              </details>
+
+              <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
+                  Мотивационное письмо
+                  <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
+                  {application.motivationLetter?.trim() || <span className="text-surface-400 italic">Мотивационное письмо пока не добавлено</span>}
+                </div>
+              </details>
             </div>
           </div>
 
