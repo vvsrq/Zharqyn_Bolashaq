@@ -9,6 +9,7 @@ import { GraduationCap, Menu, X, LogOut, User, Search } from 'lucide-react';
 import { hasRole } from '@/utils/auth';
 import { ManagerAiAssistant } from '../admin/ManagerAiAssistant';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { SearchModal } from './SearchModal';
 
 export function Header() {
   const { t } = useTranslation();
@@ -126,12 +127,12 @@ export function Header() {
             <>
               {isManager && (
                 <button
-                  onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
+                  onClick={() => document.dispatchEvent(new CustomEvent('open-search'))}
                   className="hidden lg:flex items-center gap-2 rounded-xl border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-500 hover:bg-surface-100 transition-colors mr-2"
                 >
                   <Search className="h-3.5 w-3.5" />
                   {t('common.search')}
-                  <kbd className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded shadow-sm border border-surface-200">⌘K</kbd>
+                  <kbd className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded shadow-sm border border-surface-200">Ctrl+K</kbd>
                 </button>
               )}
 
@@ -232,6 +233,9 @@ export function Header() {
 
       {/* Менеджер AI ассистент */}
       {isManager && <ManagerAiAssistant />}
+
+      {/* Глобальный поиск (⌘K / Ctrl+K) */}
+      {isManager && <SearchModal />}
     </header>
   );
 }
