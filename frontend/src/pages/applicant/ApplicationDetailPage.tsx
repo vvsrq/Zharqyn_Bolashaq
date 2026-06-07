@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { applicationsApi } from '@/api/applications';
 import { catalogApi } from '@/api/catalog';
 import { documentsApi } from '@/api/documents';
@@ -8,28 +9,21 @@ import { StatusBadge, PageLoader } from '@/components/ui';
 import type { Application, ApplicationDocument, ApplicationStatusResponse, ApplicationHistoryItem, Program } from '@/types';
 import { ArrowLeft, FileText, Download } from 'lucide-react';
 import {
-  ACHIEVEMENT_CATEGORY_LABELS,
-  ACHIEVEMENT_LEVEL_LABELS,
-  ACHIEVEMENT_RESULT_LABELS,
-  DOCUMENT_TYPE_LABELS,
   DOCUMENT_VERIFICATION_COLORS,
-  DOCUMENT_VERIFICATION_LABELS,
-  EVENT_TYPE_LABELS,
+  STATUS_COLORS,
   downloadBlob,
   formatDateTime,
-  formatGender,
-  STATUS_LABELS,
-  STATUS_COLORS
 } from '@/utils/helpers';
 import type { ApplicationStatus } from '@/types';
 import toast from 'react-hot-toast';
 
 export function ApplicationDetailPage() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const [application, setApplication] = useState<Application | null>(null);
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [statusInfo, setStatusInfo] = useState<ApplicationStatusResponse | null>(null);
-    const [history, setHistory] = useState<ApplicationHistoryItem[]>([]);
+  const [history, setHistory] = useState<ApplicationHistoryItem[]>([]);
   const [programs, setPrograms] = useState<Record<string, Program>>({});
   const [loading, setLoading] = useState(true);
 
@@ -45,7 +39,7 @@ export function ApplicationDetailPage() {
         setApplication(appRes.data);
         setDocuments(docsRes.data);
         setStatusInfo(statusRes.data);
-        setHistory(histRes.data ||[]);
+        setHistory(histRes.data || []);
         const ids = Array.from(new Set((appRes.data.preferences ?? []).map((p) => p.programId).filter(Boolean)));
         if (ids.length > 0) {
           Promise.allSettled(ids.map((pid) => catalogApi.getProgramById(pid))).then((results) => {
@@ -57,9 +51,9 @@ export function ApplicationDetailPage() {
           });
         }
       })
-      .catch(() => toast.error('Не удалось загрузить заявку'))
+      .catch(() => toast.error(t('applicant.detail.loadError')))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, t]);
 
   if (loading || !application) return <PageLoader />;
 
@@ -68,6 +62,9 @@ export function ApplicationDetailPage() {
   const generalDocuments = documents.filter((doc) => !doc.achievementId);
   const getAchievementDocuments = (achievementId?: string) =>
     achievementId ? documents.filter((doc) => doc.achievementId === achievementId) : [];
+
+  const genderLabel = (g: string | null | undefined) =>
+    !g ? t('common.dash') : g === 'MALE' ? t('common.male') : g === 'FEMALE' ? t('common.female') : g;
 
   const handleDownload = async (doc: ApplicationDocument) => {
     try {
@@ -79,7 +76,7 @@ export function ApplicationDetailPage() {
       const { data } = await documentsApi.downloadDocument(application.id, doc.id);
       downloadBlob(data, doc.fileName);
     } catch {
-      toast.error('Не удалось скачать документ');
+      toast.error(t('applicant.detail.downloadError'));
     }
   };
 
@@ -87,33 +84,31 @@ export function ApplicationDetailPage() {
     <div>
       <Link to="/dashboard" className="btn-ghost mb-6 inline-flex text-surface-500">
         <ArrowLeft className="h-4 w-4" />
-        Назад к заявкам
+        {t('applicant.detail.backToList')}
       </Link>
 
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-3xl text-surface-900">
-            Заявка #{application.id.slice(0, 8)}
+            {t('applicant.detail.appNumber', { id: application.id.slice(0, 8) })}
           </h1>
           <p className="mt-1 text-sm text-surface-500">
-            Создана: {formatDateTime(application.createdAt)}
+            {t('applicant.detail.createdAt', { date: formatDateTime(application.createdAt) })}
           </p>
         </div>
         <StatusBadge status={application.status} />
       </div>
 
-      {/* Comment from admin */}
       {statusInfo?.comment && (
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
-          <h3 className="mb-2 text-sm font-semibold text-amber-800">Комментарий администратора</h3>
+          <h3 className="mb-2 text-sm font-semibold text-amber-800">{t('applicant.detail.adminComment')}</h3>
           <p className="text-sm text-amber-700">{statusInfo.comment}</p>
         </div>
       )}
 
-      {/* Timeline истории статусов */}
       {history.length > 0 && (
         <div className="mb-6 card">
-          <h3 className="mb-4 font-display text-xl text-surface-800">История заявки</h3>
+          <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.history')}</h3>
           <div className="relative pl-4 border-l-2 border-surface-200 space-y-6">
             {history.map((item) => {
               const status = (item.toStatus || item.fromStatus) as ApplicationStatus | undefined;
@@ -122,11 +117,11 @@ export function ApplicationDetailPage() {
                   <div className="absolute -left-[21px] mt-1 h-3 w-3 rounded-full bg-brand-500 ring-4 ring-white" />
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1">
                     <span className="text-sm font-semibold text-surface-700">
-                      {EVENT_TYPE_LABELS[item.eventType] || item.eventType}
+                      {t(`event.${item.eventType}`, { defaultValue: item.eventType })}
                     </span>
-                    {status && STATUS_LABELS[status] && (
+                    {status && (
                       <span className={`badge ${STATUS_COLORS[status]}`}>
-                        {STATUS_LABELS[status]}
+                        {t(`status.${status}`)}
                       </span>
                     )}
                     <span className="text-xs text-surface-400 font-mono">
@@ -146,47 +141,44 @@ export function ApplicationDetailPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Personal Data */}
         <div className="card">
-          <h3 className="mb-4 font-display text-xl text-surface-800">Личные данные</h3>
+          <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.personalData')}</h3>
           {pd ? (
             <dl className="space-y-3 text-sm">
-              <div className="flex justify-between"><dt className="text-surface-500">ФИО</dt><dd>{pd.firstName} {pd.lastName} {pd.patronymic}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">ИИН</dt><dd className="font-mono">{application.iin}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Дата рождения</dt><dd>{pd.birthDate}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Пол</dt><dd>{formatGender(pd.gender)}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Телефон</dt><dd>{pd.phone}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Город</dt><dd>{pd.city}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Адрес</dt><dd>{pd.address}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Гражданство</dt><dd>{pd.nationality}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.fullName')}</dt><dd>{pd.firstName} {pd.lastName} {pd.patronymic}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.iin')}</dt><dd className="font-mono">{application.iin}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.birthDate')}</dt><dd>{pd.birthDate}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.gender')}</dt><dd>{genderLabel(pd.gender)}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.phone')}</dt><dd>{pd.phone}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.city')}</dt><dd>{pd.city}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.address')}</dt><dd>{pd.address}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.nationality')}</dt><dd>{pd.nationality}</dd></div>
             </dl>
           ) : (
-            <p className="text-sm text-surface-400">Не заполнены</p>
+            <p className="text-sm text-surface-400">{t('applicant.detail.notFilled')}</p>
           )}
         </div>
 
-        {/* Education */}
         <div className="card">
-          <h3 className="mb-4 font-display text-xl text-surface-800">Образование</h3>
+          <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.education')}</h3>
           {ed ? (
             <dl className="space-y-3 text-sm">
-              <div className="flex justify-between"><dt className="text-surface-500">Школа</dt><dd>{ed.schoolName}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Год выпуска</dt><dd>{ed.graduationYear}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">GPA</dt><dd>{ed.gpa}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Балл ЕНТ</dt><dd className="font-semibold text-brand-600">{ed.entScore}/140</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Сертификат ЕНТ</dt><dd className="font-mono">{ed.entCertificateNum}</dd></div>
-              <div className="flex justify-between"><dt className="text-surface-500">Профиль ЕНТ</dt><dd>{ed.entProfile}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.school')}</dt><dd>{ed.schoolName}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.graduationYear')}</dt><dd>{ed.graduationYear}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.gpa')}</dt><dd>{ed.gpa}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entScore')}</dt><dd className="font-semibold text-brand-600">{ed.entScore}/140</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entCertificate')}</dt><dd className="font-mono">{ed.entCertificateNum}</dd></div>
+              <div className="flex justify-between"><dt className="text-surface-500">{t('applicant.detail.entProfile')}</dt><dd>{ed.entProfile}</dd></div>
             </dl>
           ) : (
-            <p className="text-sm text-surface-400">Не заполнены</p>
+            <p className="text-sm text-surface-400">{t('applicant.detail.notFilled')}</p>
           )}
         </div>
       </div>
 
-      {/* Preferences */}
       {application.preferences && application.preferences.length > 0 && (
         <div className="card mt-6">
-          <h3 className="mb-4 font-display text-xl text-surface-800">Выбранные программы</h3>
+          <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.preferences')}</h3>
           <div className="space-y-3">
             {application.preferences.map((p) => {
               const program = programs[p.programId];
@@ -201,7 +193,10 @@ export function ApplicationDetailPage() {
                     </span>
                   ) : (
                     <span className="text-sm text-surface-700">
-                      Программа: {p.programId ? `${p.programId.slice(0, 8)}...` : '—'} | ВУЗ: {p.universityId ? `${p.universityId.slice(0, 8)}...` : '—'}
+                      {t('applicant.detail.programFallback', {
+                        programId: p.programId ? `${p.programId.slice(0, 8)}...` : '—',
+                        universityId: p.universityId ? `${p.universityId.slice(0, 8)}...` : '—',
+                      })}
                     </span>
                   )}
                 </div>
@@ -211,9 +206,8 @@ export function ApplicationDetailPage() {
         </div>
       )}
 
-      {/* Achievements */}
       <div className="card mt-6">
-        <h3 className="mb-4 font-display text-xl text-surface-800">Достижения</h3>
+        <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.achievements')}</h3>
         {application.achievements && application.achievements.length > 0 ? (
           <div className="space-y-3">
             {application.achievements.map((achievement, index) => (
@@ -223,7 +217,7 @@ export function ApplicationDetailPage() {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
-                    {ACHIEVEMENT_CATEGORY_LABELS[achievement.category]}
+                    {t(`achievementCategory.${achievement.category}`)}
                   </span>
                   <span className="font-medium text-surface-800">{achievement.title}</span>
                   <span className="text-sm text-surface-400">•</span>
@@ -232,9 +226,9 @@ export function ApplicationDetailPage() {
                 {(achievement.achievementLevel || achievement.result || achievement.subjectArea) && (
                   <p className="mt-2 text-sm text-surface-500">
                     {achievement.achievementLevel
-                      ? ACHIEVEMENT_LEVEL_LABELS[achievement.achievementLevel]
-                      : 'Уровень не указан'}
-                    {achievement.result ? ` • ${ACHIEVEMENT_RESULT_LABELS[achievement.result]}` : ''}
+                      ? t(`achievementLevel.${achievement.achievementLevel}`)
+                      : t('applicant.detail.levelNotSet')}
+                    {achievement.result ? ` • ${t(`achievementResult.${achievement.result}`)}` : ''}
                     {achievement.subjectArea ? ` • ${achievement.subjectArea}` : ''}
                   </p>
                 )}
@@ -244,7 +238,7 @@ export function ApplicationDetailPage() {
                 {getAchievementDocuments(achievement.id).length > 0 && (
                   <div className="mt-3 space-y-2 border-t border-surface-200 pt-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-surface-500">
-                      Подтверждающие документы
+                      {t('applicant.detail.supportingDocs')}
                     </p>
                     {getAchievementDocuments(achievement.id).map((doc) => (
                       <div
@@ -255,14 +249,14 @@ export function ApplicationDetailPage() {
                           <p className="text-sm font-medium text-surface-800">{doc.fileName}</p>
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <span className="text-xs text-surface-500">
-                              {DOCUMENT_TYPE_LABELS[doc.type]}
+                              {t(`documentType.${doc.type}`)}
                             </span>
                             <span
                               className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                 DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']
                               }`}
                             >
-                              {DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}
+                              {t(`documentVerification.${doc.verificationStatus || 'PENDING'}`)}
                             </span>
                           </div>
                           {doc.reviewComment && (
@@ -283,40 +277,38 @@ export function ApplicationDetailPage() {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-surface-400">Достижения пока не добавлены</p>
+          <p className="text-sm text-surface-400">{t('applicant.detail.achievementsEmpty')}</p>
         )}
       </div>
 
-      {/* Narrative */}
       <div className="card mt-6 overflow-hidden">
-        <h3 className="mb-4 font-display text-xl text-surface-800">Эссе и мотивация</h3>
+        <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.narrative')}</h3>
         <div className="space-y-3">
           <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
             <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
-              Эссе
+              {t('applicant.detail.essay')}
               <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
             </summary>
             <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
-              {application.essay?.trim() || <span className="text-surface-400 italic">Эссе пока не добавлено</span>}
+              {application.essay?.trim() || <span className="text-surface-400 italic">{t('applicant.detail.essayEmpty')}</span>}
             </div>
           </details>
 
           <details className="group rounded-lg border border-surface-200 bg-white shadow-sm [&_summary::-webkit-details-marker]:hidden">
             <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-semibold text-surface-700 transition-colors hover:bg-surface-50">
-              Мотивационное письмо
+              {t('applicant.detail.motivation')}
               <span className="text-surface-400 transition-transform group-open:rotate-180">▼</span>
             </summary>
             <div className="border-t border-surface-100 bg-surface-50 p-4 text-sm text-surface-700 whitespace-pre-wrap break-words leading-relaxed">
-              {application.motivationLetter?.trim() || <span className="text-surface-400 italic">Мотивационное письмо пока не добавлено</span>}
+              {application.motivationLetter?.trim() || <span className="text-surface-400 italic">{t('applicant.detail.motivationEmpty')}</span>}
             </div>
           </details>
         </div>
       </div>
 
-      {/* Documents */}
       {generalDocuments.length > 0 && (
         <div className="card mt-6">
-          <h3 className="mb-4 font-display text-xl text-surface-800">Основные документы</h3>
+          <h3 className="mb-4 font-display text-xl text-surface-800">{t('applicant.detail.mainDocs')}</h3>
           <div className="space-y-3">
             {generalDocuments.map((doc) => (
               <div key={doc.id} className="flex items-center justify-between rounded-xl bg-surface-50 p-4">
@@ -325,13 +317,13 @@ export function ApplicationDetailPage() {
                   <div>
                     <p className="text-sm font-medium">{doc.fileName}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <p className="text-xs text-surface-500">{DOCUMENT_TYPE_LABELS[doc.type]}</p>
+                      <p className="text-xs text-surface-500">{t(`documentType.${doc.type}`)}</p>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']
                         }`}
                       >
-                        {DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}
+                        {t(`documentVerification.${doc.verificationStatus || 'PENDING'}`)}
                       </span>
                     </div>
                     {doc.reviewComment && (

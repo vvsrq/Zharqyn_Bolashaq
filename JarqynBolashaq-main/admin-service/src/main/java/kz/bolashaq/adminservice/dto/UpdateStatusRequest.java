@@ -5,5 +5,6 @@ import kz.bolashaq.adminservice.entity.ApplicationStatus;
 
 public record UpdateStatusRequest(
         @NotNull(message = "Статус обязателен")
-        ApplicationStatus status
+        ApplicationStatus status,
+        String comment
 ) {}

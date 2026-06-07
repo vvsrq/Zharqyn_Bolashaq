@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { catalogApi } from '@/api/catalog';
 import { Spinner, Pagination } from '@/components/ui';
 import type { Program, CatalogFilters, PaginatedResponse } from '@/types';
@@ -6,6 +7,7 @@ import { Search, GraduationCap, MapPin, Clock, Award } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function CatalogPage() {
+  const { t } = useTranslation();
   const [programs, setPrograms] = useState<PaginatedResponse<Program> | null>(null);
   const [filters, setFilters] = useState<CatalogFilters | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,7 +40,7 @@ export function CatalogPage() {
       });
       setPrograms(data);
     } catch {
-      toast.error('Не удалось загрузить каталог');
+      toast.error(t('catalog.loadError'));
     } finally {
       setLoading(false);
     }
@@ -54,34 +56,32 @@ export function CatalogPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-10">
         <h1 className="font-display text-3xl text-surface-900 md:text-4xl">
-          Каталог программ
+          {t('catalog.title')}
         </h1>
-        <p className="mt-2 text-surface-500">
-          Найдите подходящую образовательную программу
-        </p>
+        <p className="mt-2 text-surface-500">{t('catalog.subtitle')}</p>
       </div>
 
       {/* Filters */}
       <div className="mb-8 rounded-2xl border border-surface-200 bg-white p-6 shadow-sm">
         <form onSubmit={handleSearch} className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="flex-1">
-            <label className="mb-1.5 block text-sm font-medium text-surface-700">Поиск</label>
+            <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('catalog.search')}</label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-surface-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Название программы или вуза..."
+                placeholder={t('catalog.searchPlaceholder')}
                 className="input-field pl-10"
               />
             </div>
           </div>
 
           <div className="w-full lg:w-48">
-            <label className="mb-1.5 block text-sm font-medium text-surface-700">Регион</label>
+            <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('catalog.region')}</label>
             <select value={region} onChange={(e) => { setRegion(e.target.value); setPage(0); }} className="input-field">
-              <option value="">Все регионы</option>
+              <option value="">{t('catalog.allRegions')}</option>
               {filters?.regions.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
@@ -89,9 +89,9 @@ export function CatalogPage() {
           </div>
 
           <div className="w-full lg:w-48">
-            <label className="mb-1.5 block text-sm font-medium text-surface-700">Профиль ЕНТ</label>
+            <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('catalog.entProfile')}</label>
             <select value={entProfile} onChange={(e) => { setEntProfile(e.target.value); setPage(0); }} className="input-field">
-              <option value="">Все профили</option>
+              <option value="">{t('catalog.allProfiles')}</option>
               {filters?.entProfiles.map((p) => (
                 <option key={p} value={p}>{p}</option>
               ))}
@@ -99,7 +99,7 @@ export function CatalogPage() {
           </div>
 
           <button type="submit" className="btn-primary whitespace-nowrap">
-            Найти
+            {t('catalog.find')}
           </button>
         </form>
       </div>
@@ -112,7 +112,7 @@ export function CatalogPage() {
       ) : programs && programs.content.length > 0 ? (
         <>
           <p className="mb-6 text-sm text-surface-500">
-            Найдено программ: {programs.totalElements}
+            {t('catalog.found', { count: programs.totalElements })}
           </p>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -130,8 +130,8 @@ export function CatalogPage() {
       ) : (
         <div className="rounded-2xl bg-surface-50 py-16 text-center">
           <GraduationCap className="mx-auto h-12 w-12 text-surface-300" />
-          <p className="mt-4 text-lg text-surface-500">Программы не найдены</p>
-          <p className="mt-1 text-sm text-surface-400">Попробуйте изменить параметры поиска</p>
+          <p className="mt-4 text-lg text-surface-500">{t('catalog.empty')}</p>
+          <p className="mt-1 text-sm text-surface-400">{t('catalog.emptyHint')}</p>
         </div>
       )}
     </div>
@@ -139,6 +139,7 @@ export function CatalogPage() {
 }
 
 function ProgramCard({ program }: { program: Program }) {
+  const { t } = useTranslation();
   return (
     <div className="card flex flex-col justify-between transition-all hover:-translate-y-1 hover:shadow-lg">
       <div>
@@ -176,11 +177,11 @@ function ProgramCard({ program }: { program: Program }) {
         <div className="flex items-center gap-1">
           <Award className="h-4 w-4 text-gold-500" />
           <span className="text-sm font-semibold text-surface-800">
-            {program.grantCount} грантов
+            {t('catalog.grants', { count: program.grantCount })}
           </span>
         </div>
         <div className="text-right">
-          <p className="text-xs text-surface-500">Проходной балл</p>
+          <p className="text-xs text-surface-500">{t('catalog.passingScore')}</p>
           <p className="font-mono text-sm font-bold text-brand-600">{program.passingScore}</p>
         </div>
       </div>

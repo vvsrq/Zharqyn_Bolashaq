@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { monitoringApi } from '@/api/monitoring';
 import { EmptyState, Spinner } from '@/components/ui';
 import type {
@@ -10,9 +11,7 @@ import type {
 } from '@/types';
 import {
   COMPLIANCE_STATUS_COLORS,
-  COMPLIANCE_STATUS_LABELS,
   MONITORING_STATUS_COLORS,
-  MONITORING_STATUS_LABELS,
   cn,
   formatDate,
   formatNumber,
@@ -21,6 +20,7 @@ import { Activity, AlertTriangle, BarChart3, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function AdminMonitoringDashboardPage() {
+  const { t } = useTranslation();
   const [summary, setSummary] = useState<MonitoringDashboardSummary | null>(null);
   const [recipients, setRecipients] = useState<MonitoringRecipientListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +44,7 @@ export function AdminMonitoringDashboardPage() {
       setSummary(summaryRes.data);
       setRecipients(recipientsRes.data);
     } catch {
-      toast.error('Не удалось загрузить мониторинг');
+      toast.error(t('admin.monitoring.loadError'));
     } finally {
       setLoading(false);
     }
@@ -52,10 +52,10 @@ export function AdminMonitoringDashboardPage() {
 
   const summaryCards = summary
     ? [
-        { label: 'Активные получатели', value: summary.activeRecipients, tone: 'bg-emerald-50 text-emerald-900' },
-        { label: 'Открытые алерты', value: summary.openAlerts, tone: 'bg-amber-50 text-amber-900' },
-        { label: 'Critical alerts', value: summary.criticalOpenAlerts, tone: 'bg-red-50 text-red-900' },
-        { label: 'На траектории', value: summary.onTrackRecipients, tone: 'bg-cyan-50 text-cyan-900' },
+        { label: t('admin.monitoring.active'), value: summary.activeRecipients, tone: 'bg-emerald-50 text-emerald-900' },
+        { label: t('admin.monitoring.openAlerts'), value: summary.openAlerts, tone: 'bg-amber-50 text-amber-900' },
+        { label: t('admin.monitoring.criticalAlerts'), value: summary.criticalOpenAlerts, tone: 'bg-red-50 text-red-900' },
+        { label: t('admin.monitoring.onTrack'), value: summary.onTrackRecipients, tone: 'bg-cyan-50 text-cyan-900' },
       ]
     : [];
 
@@ -63,13 +63,11 @@ export function AdminMonitoringDashboardPage() {
     <div>
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="font-display text-3xl text-surface-900">Мониторинг грантополучателей</h1>
-          <p className="mt-1 text-surface-500">
-            Cohort summary, academic periods, alerts и post-award workflow.
-          </p>
+          <h1 className="font-display text-3xl text-surface-900">{t('admin.monitoring.title')}</h1>
+          <p className="mt-1 text-surface-500">{t('admin.monitoring.subtitle')}</p>
         </div>
         <Link to="/admin" className="btn-secondary">
-          К заявкам
+          {t('admin.monitoring.toApplications')}
         </Link>
       </div>
 
@@ -89,10 +87,10 @@ export function AdminMonitoringDashboardPage() {
             onChange={(e) => setStatus(e.target.value as RecipientMonitoringStatus)}
             className="input-field"
           >
-            <option value="">Все monitoring статусы</option>
+            <option value="">{t('admin.monitoring.allMonitoring')}</option>
             {(['ACTIVE', 'ON_HOLD', 'COMPLETED', 'TERMINATED'] as RecipientMonitoringStatus[]).map((item) => (
               <option key={item} value={item}>
-                {MONITORING_STATUS_LABELS[item]}
+                {t(`monitoring.${item}`)}
               </option>
             ))}
           </select>
@@ -102,17 +100,17 @@ export function AdminMonitoringDashboardPage() {
             onChange={(e) => setComplianceStatus(e.target.value as ComplianceStatus)}
             className="input-field"
           >
-            <option value="">Все compliance статусы</option>
+            <option value="">{t('admin.monitoring.allCompliance')}</option>
             {(['ON_TRACK', 'WARNING', 'NON_COMPLIANT'] as ComplianceStatus[]).map((item) => (
               <option key={item} value={item}>
-                {COMPLIANCE_STATUS_LABELS[item]}
+                {t(`compliance.${item}`)}
               </option>
             ))}
           </select>
 
           <button onClick={() => void loadData()} className="btn-primary">
             <BarChart3 className="h-4 w-4" />
-            Обновить
+            {t('admin.monitoring.refresh')}
           </button>
         </div>
       </div>
@@ -124,8 +122,8 @@ export function AdminMonitoringDashboardPage() {
       ) : recipients.length === 0 ? (
         <EmptyState
           icon={<Activity className="h-12 w-12" />}
-          title="Пока нет активированных получателей"
-          description="Мониторинг появится здесь после активации для одобренных заявок."
+          title={t('admin.monitoring.emptyTitle')}
+          description={t('admin.monitoring.emptyDesc')}
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-sm">
@@ -133,12 +131,12 @@ export function AdminMonitoringDashboardPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-surface-200 bg-surface-50">
-                  <th className="px-5 py-4 text-left font-semibold text-surface-600">Получатель</th>
-                  <th className="px-5 py-4 text-left font-semibold text-surface-600">Программа</th>
-                  <th className="px-5 py-4 text-left font-semibold text-surface-600">Статусы</th>
-                  <th className="px-5 py-4 text-left font-semibold text-surface-600">Последний GPA</th>
-                  <th className="px-5 py-4 text-left font-semibold text-surface-600">Alerts</th>
-                  <th className="px-5 py-4 text-right font-semibold text-surface-600">Действия</th>
+                  <th className="px-5 py-4 text-left font-semibold text-surface-600">{t('admin.monitoring.colRecipient')}</th>
+                  <th className="px-5 py-4 text-left font-semibold text-surface-600">{t('admin.monitoring.colProgram')}</th>
+                  <th className="px-5 py-4 text-left font-semibold text-surface-600">{t('admin.monitoring.colStatuses')}</th>
+                  <th className="px-5 py-4 text-left font-semibold text-surface-600">{t('admin.monitoring.colGpa')}</th>
+                  <th className="px-5 py-4 text-left font-semibold text-surface-600">{t('admin.monitoring.colAlerts')}</th>
+                  <th className="px-5 py-4 text-right font-semibold text-surface-600">{t('admin.monitoring.colActions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -147,7 +145,7 @@ export function AdminMonitoringDashboardPage() {
                     <td className="px-5 py-4">
                       <p className="font-medium text-surface-800">{recipient.applicantName}</p>
                       <p className="text-xs text-surface-500">{recipient.userEmail}</p>
-                      <p className="text-xs text-surface-400">Активирован: {formatDate(recipient.activatedAt)}</p>
+                      <p className="text-xs text-surface-400">{t('admin.monitoring.activatedAt', { date: formatDate(recipient.activatedAt) })}</p>
                     </td>
                     <td className="px-5 py-4">
                       <p className="font-medium text-surface-700">{recipient.institutionName}</p>
@@ -161,20 +159,20 @@ export function AdminMonitoringDashboardPage() {
                             MONITORING_STATUS_COLORS[recipient.status]
                           }`}
                         >
-                          {MONITORING_STATUS_LABELS[recipient.status]}
+                          {t(`monitoring.${recipient.status}`)}
                         </span>
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                             COMPLIANCE_STATUS_COLORS[recipient.currentComplianceStatus]
                           }`}
                         >
-                          {COMPLIANCE_STATUS_LABELS[recipient.currentComplianceStatus]}
+                          {t(`compliance.${recipient.currentComplianceStatus}`)}
                         </span>
                       </div>
                     </td>
                     <td className="px-5 py-4">
                       <p className="font-semibold text-surface-800">{formatNumber(recipient.latestRecordedGpa)}</p>
-                      <p className="text-xs text-surface-500">{recipient.latestPeriodLabel || 'Пока нет периода'}</p>
+                      <p className="text-xs text-surface-500">{recipient.latestPeriodLabel || t('admin.monitoring.noPeriod')}</p>
                     </td>
                     <td className="px-5 py-4">
                       <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
@@ -188,7 +186,7 @@ export function AdminMonitoringDashboardPage() {
                         className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-600 transition-colors hover:bg-brand-50"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        Открыть
+                        {t('admin.monitoring.open')}
                       </Link>
                     </td>
                   </tr>

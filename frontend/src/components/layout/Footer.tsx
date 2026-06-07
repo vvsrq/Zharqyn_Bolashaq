@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { GraduationCap } from 'lucide-react';
 
 export function Footer() {
+  const { t } = useTranslation();
   return (
     <footer className="border-t border-surface-200 bg-surface-900 text-surface-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -18,48 +20,47 @@ export function Footer() {
               </div>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-surface-400">
-              Платформа для получения образовательных грантов. 
-              Прозрачный и удобный процесс подачи заявок.
+              {t('footer.tagline')}
             </p>
           </div>
 
           {/* Links */}
           <div>
             <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-500">
-              Абитуриентам
+              {t('footer.applicants')}
             </h4>
             <ul className="space-y-3 text-sm">
-              <li><Link to="/catalog" className="transition-colors hover:text-white">Каталог программ</Link></li>
-              <li><Link to="/check-status" className="transition-colors hover:text-white">Проверить статус</Link></li>
-              <li><Link to="/register" className="transition-colors hover:text-white">Подать заявку</Link></li>
+              <li><Link to="/catalog" className="transition-colors hover:text-white">{t('footer.catalog')}</Link></li>
+              <li><Link to="/check-status" className="transition-colors hover:text-white">{t('footer.checkStatus')}</Link></li>
+              <li><Link to="/register" className="transition-colors hover:text-white">{t('footer.apply')}</Link></li>
             </ul>
           </div>
 
           <div>
             <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-500">
-              Информация
+              {t('footer.information')}
             </h4>
             <ul className="space-y-3 text-sm">
-              <li><a href="#" className="transition-colors hover:text-white">О программе</a></li>
-              <li><a href="#" className="transition-colors hover:text-white">Правила и требования</a></li>
-              <li><a href="#" className="transition-colors hover:text-white">FAQ</a></li>
+              <li><a href="#" className="transition-colors hover:text-white">{t('footer.about')}</a></li>
+              <li><a href="#" className="transition-colors hover:text-white">{t('footer.rules')}</a></li>
+              <li><a href="#" className="transition-colors hover:text-white">{t('footer.faq')}</a></li>
             </ul>
           </div>
 
           <div>
             <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-500">
-              Контакты
+              {t('footer.contacts')}
             </h4>
             <ul className="space-y-3 text-sm">
               <li>info@zharqyn-bolashaq.kz</li>
               <li>+7 (7172) 00-00-00</li>
-              <li>г. Астана, Казахстан</li>
+              <li>{t('footer.city')}</li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 border-t border-surface-700/50 pt-8 text-center text-xs text-surface-500">
-          © {new Date().getFullYear()} Zharqyn Bolashaq. Все права защищены.
+          © {new Date().getFullYear()} Zharqyn Bolashaq. {t('footer.rightsReserved')}
         </div>
       </div>
     </footer>

@@ -1,14 +1,17 @@
 // src/components/layout/Header.tsx
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/helpers';
 import { GraduationCap, Menu, X, LogOut, User, Search } from 'lucide-react';
 import { hasRole } from '@/utils/auth';
 import { ManagerAiAssistant } from '../admin/ManagerAiAssistant';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function Header() {
+  const { t } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isAuthenticated, user } = useAuthStore();
   const { logout, fetchUser } = useAuth();
@@ -17,36 +20,34 @@ export function Header() {
   const isLanding = location.pathname === '/';
   const isAdmin = hasRole(user, 'ADMIN');
   const isReviewer = hasRole(user, 'REVIEWER') || isAdmin;
-  const isManager = isAdmin || isReviewer; // <-- Добавили флаг менеджера
+  const isManager = isAdmin || isReviewer;
 
   useEffect(() => {
     if (isAuthenticated && !user) {
       void fetchUser();
     }
-  },[fetchUser, isAuthenticated, user]);
+  }, [fetchUser, isAuthenticated, user]);
 
-  // Менеджеры (admin / reviewer) видят только админскую навигацию,
-  // обычный USER — кабинет / профориентацию / каталог.
   const navLinks = isAuthenticated
     ? isManager
       ? [
           ...(isAdmin
             ? [
-                { to: '/admin', label: 'Админ заявки', match: '/admin' },
-                { to: '/admin/monitoring', label: 'Мониторинг', match: '/admin/monitoring' },
-                { to: '/admin/analytics', label: 'Аналитика', match: '/admin/analytics' },
+                { to: '/admin', label: t('nav.adminApplications'), match: '/admin' },
+                { to: '/admin/monitoring', label: t('nav.monitoring'), match: '/admin/monitoring' },
+                { to: '/admin/analytics', label: t('nav.analytics'), match: '/admin/analytics' },
               ]
             : []),
-          ...(isReviewer ? [{ to: '/review', label: 'Review', match: '/review' }] : []),
+          ...(isReviewer ? [{ to: '/review', label: t('nav.review'), match: '/review' }] : []),
         ]
       : [
-          { to: '/dashboard', label: 'Кабинет', match: '/dashboard' },
-          { to: '/career', label: 'Профориентация (AI)' },
-          { to: '/catalog', label: 'Каталог программ' },
+          { to: '/dashboard', label: t('nav.myCabinet'), match: '/dashboard' },
+          { to: '/career', label: t('nav.career') },
+          { to: '/catalog', label: t('nav.catalog') },
         ]
     : [
-        { to: '/catalog', label: 'Каталог программ' },
-        { to: '/check-status', label: 'Проверить статус' },
+        { to: '/catalog', label: t('nav.catalog') },
+        { to: '/check-status', label: t('nav.checkStatus') },
       ];
 
   const isLinkActive = (to: string, match?: string) => {
@@ -103,7 +104,7 @@ export function Header() {
               key={link.to}
               to={link.to}
               className={cn(
-                  'rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+                'rounded-lg px-4 py-2 text-sm font-medium transition-colors',
                 isLinkActive(link.to, link.match)
                   ? isLanding
                     ? 'bg-white/10 text-white'
@@ -120,16 +121,16 @@ export function Header() {
 
         {/* Right side */}
         <div className="hidden items-center gap-3 md:flex">
+          <LanguageSwitcher variant={isLanding ? 'dark' : 'light'} />
           {isAuthenticated ? (
             <>
-              {/* Кнопка Cmd+K для ManagerAiAssistant */}
               {isManager && (
                 <button
                   onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
                   className="hidden lg:flex items-center gap-2 rounded-xl border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-500 hover:bg-surface-100 transition-colors mr-2"
                 >
                   <Search className="h-3.5 w-3.5" />
-                  Поиск
+                  {t('common.search')}
                   <kbd className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded shadow-sm border border-surface-200">⌘K</kbd>
                 </button>
               )}
@@ -144,7 +145,7 @@ export function Header() {
                 )}
               >
                 <User className="h-4 w-4" />
-                {user?.firstName || 'Профиль'}
+                {user?.firstName || t('common.profile')}
               </Link>
               <button
                 onClick={logout}
@@ -154,6 +155,7 @@ export function Header() {
                     ? 'text-white/60 hover:bg-white/10 hover:text-white'
                     : 'text-surface-400 hover:bg-surface-50 hover:text-red-600'
                 )}
+                aria-label={t('common.logout')}
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -169,10 +171,10 @@ export function Header() {
                     : 'text-surface-600 hover:bg-surface-50'
                 )}
               >
-                Войти
+                {t('common.login')}
               </Link>
               <Link to="/register" className="btn-primary text-sm">
-                Регистрация
+                {t('common.register')}
               </Link>
             </>
           )}
@@ -204,20 +206,23 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
+            <div className="mt-2 px-1">
+              <LanguageSwitcher variant="light" />
+            </div>
             {isAuthenticated ? (
               <button
                 onClick={() => { logout(); setMobileOpen(false); }}
                 className="mt-2 rounded-lg px-4 py-3 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
               >
-                Выйти
+                {t('common.logout')}
               </button>
             ) : (
               <div className="mt-3 flex flex-col gap-2">
                 <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-secondary w-full text-center">
-                  Войти
+                  {t('common.login')}
                 </Link>
                 <Link to="/register" onClick={() => setMobileOpen(false)} className="btn-primary w-full text-center">
-                  Регистрация
+                  {t('common.register')}
                 </Link>
               </div>
             )}
@@ -225,7 +230,7 @@ export function Header() {
         </div>
       )}
 
-      {/* Рендер самого модального окна AI Ассистента */}
+      {/* Менеджер AI ассистент */}
       {isManager && <ManagerAiAssistant />}
     </header>
   );

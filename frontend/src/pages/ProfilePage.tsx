@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Mail, User as UserIcon, Shield, IdCard, LayoutDashboard, KeyRound, LogOut, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authApi } from '@/api/auth';
@@ -10,27 +11,33 @@ import { Spinner } from '@/components/ui';
 import { getHomeRoute, hasRole } from '@/utils/auth';
 import type { User } from '@/types';
 
-const ROLE_LABEL: Record<string, string> = {
-  ROLE_ADMIN: 'Администратор',
-  ROLE_REVIEWER: 'Рецензент',
-  ROLE_USER: 'Кандидат',
-};
-
 export function ProfilePage() {
+  const { t } = useTranslation();
   const { user: storedUser, setUser } = useAuthStore();
   const { logout } = useAuth();
   const [user, setLocalUser] = useState<User | null>(storedUser);
   const [loading, setLoading] = useState(!storedUser);
   const [linkingTg, setLinkingTg] = useState(false);
 
-  // Определяем роли здесь, чтобы использовать их внутри функций
   const isAdmin = user ? hasRole(user, 'ADMIN') : false;
   const isReviewer = user ? hasRole(user, 'REVIEWER') : false;
 
+  const roleLabel = (role: string) => {
+    switch (role) {
+      case 'ROLE_ADMIN':
+        return t('profile.roleAdmin');
+      case 'ROLE_REVIEWER':
+        return t('profile.roleReviewer');
+      case 'ROLE_USER':
+        return t('profile.roleUser');
+      default:
+        return role;
+    }
+  };
+
   const handleTelegramLink = async () => {
-    // Запрещаем вызов логики для админа и рецензента
     if (isAdmin || isReviewer) {
-      toast.error('Привязка Telegram недоступна для вашей роли');
+      toast.error(t('profile.tgUnavailable'));
       return;
     }
 
@@ -38,9 +45,9 @@ export function ProfilePage() {
     try {
       const { data } = await telegramApi.issueLink();
       window.open(data.deepLinkUrl, '_blank', 'noopener,noreferrer');
-      toast.success('Открываем Telegram — нажмите Start в боте');
+      toast.success(t('profile.tgOpening'));
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось сгенерировать ссылку');
+      toast.error(err?.response?.data?.message || t('profile.tgError'));
     } finally {
       setLinkingTg(false);
     }
@@ -77,7 +84,7 @@ export function ProfilePage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12 text-center text-surface-500">
-        Не удалось загрузить профиль.
+        {t('profile.loadError')}
       </div>
     );
   }
@@ -109,7 +116,7 @@ export function ProfilePage() {
                 className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700"
               >
                 <Shield className="h-3 w-3" />
-                {ROLE_LABEL[r] || r}
+                {roleLabel(r)}
               </span>
             ))}
           </div>
@@ -119,25 +126,25 @@ export function ProfilePage() {
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="rounded-2xl border border-surface-200 bg-white p-6">
           <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-surface-500">
-            <UserIcon className="h-4 w-4" /> Личные данные
+            <UserIcon className="h-4 w-4" /> {t('profile.personalData')}
           </h2>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-surface-500">Имя</dt>
+              <dt className="text-surface-500">{t('profile.firstName')}</dt>
               <dd className="text-surface-900">{user.firstName || '—'}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-surface-500">Фамилия</dt>
+              <dt className="text-surface-500">{t('profile.lastName')}</dt>
               <dd className="text-surface-900">{user.lastName || '—'}</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-surface-500 flex items-center gap-1">
-                <IdCard className="h-3.5 w-3.5" /> ИИН
+                <IdCard className="h-3.5 w-3.5" /> {t('profile.iin')}
               </dt>
               <dd className="font-mono text-surface-900">{user.iin || '—'}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-surface-500">Email</dt>
+              <dt className="text-surface-500">{t('profile.email')}</dt>
               <dd className="text-surface-900">{user.email}</dd>
             </div>
           </dl>
@@ -145,19 +152,18 @@ export function ProfilePage() {
 
         <div className="rounded-2xl border border-surface-200 bg-white p-6">
           <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-surface-500">
-            <LayoutDashboard className="h-4 w-4" /> Действия
+            <LayoutDashboard className="h-4 w-4" /> {t('profile.actions')}
           </h2>
           <div className="flex flex-col gap-2">
             <Link to={getHomeRoute(user)} className="btn-secondary justify-start">
               <LayoutDashboard className="h-4 w-4" />
-              {isAdmin ? 'Перейти в админку' : isReviewer ? 'Перейти в Review' : 'Мой кабинет'}
+              {isAdmin ? t('profile.goToAdmin') : isReviewer ? t('profile.goToReview') : t('profile.goToCabinet')}
             </Link>
             <Link to="/profile/change-password" className="btn-secondary justify-start">
               <KeyRound className="h-4 w-4" />
-              Сменить пароль
+              {t('profile.changePassword')}
             </Link>
-            
-            {/* Отрисовываем кнопку Telegram только если пользователь НЕ админ и НЕ рецензент */}
+
             {(!isAdmin && !isReviewer) && (
               <button
                 onClick={handleTelegramLink}
@@ -165,7 +171,7 @@ export function ProfilePage() {
                 className="btn-secondary justify-start text-sky-600 hover:bg-sky-50 hover:text-sky-700"
               >
                 {linkingTg ? <Spinner /> : <Send className="h-4 w-4" />}
-                Привязать Telegram
+                {t('profile.linkTelegram')}
               </button>
             )}
 
@@ -174,7 +180,7 @@ export function ProfilePage() {
               className="btn-secondary justify-start text-red-600 hover:bg-red-50 hover:text-red-700"
             >
               <LogOut className="h-4 w-4" />
-              Выйти
+              {t('profile.logout')}
             </button>
           </div>
         </div>

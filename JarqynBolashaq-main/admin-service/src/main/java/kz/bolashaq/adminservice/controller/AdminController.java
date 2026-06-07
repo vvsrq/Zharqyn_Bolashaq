@@ -50,7 +50,7 @@ public class AdminController {
             @Valid @RequestBody UpdateStatusRequest request,
             Authentication auth
     ) {
-        adminService.updateStatus(id, request.status(), extractUserId(auth));
+        adminService.updateStatus(id, request.status(), request.comment(), extractUserId(auth));
         return ResponseEntity.ok(new ApiResponse("ok", "Статус заявки обновлён."));
     }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { applicationsApi } from '@/api/applications';
 import { documentsApi } from '@/api/documents';
 import { catalogApi } from '@/api/catalog';
@@ -31,30 +32,23 @@ import {
   Plus,
   Download,
 } from 'lucide-react';
-import {
-  ACHIEVEMENT_CATEGORY_LABELS,
-  ACHIEVEMENT_LEVEL_LABELS,
-  ACHIEVEMENT_RESULT_LABELS,
-  DOCUMENT_TYPE_LABELS,
-  DOCUMENT_VERIFICATION_COLORS,
-  DOCUMENT_VERIFICATION_LABELS,
-  downloadBlob,
-} from '@/utils/helpers';
+import { DOCUMENT_VERIFICATION_COLORS, downloadBlob } from '@/utils/helpers';
 import type { DocumentType } from '@/types';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
+import i18n from '@/i18n';
 
-const STEPS =[
-  { id: 'personal', label: 'Личные данные', icon: User },
-  { id: 'education', label: 'Образование', icon: BookOpen },
-  { id: 'achievements', label: 'Достижения', icon: Trophy },
-  { id: 'narrative', label: 'Эссе и мотивация', icon: PenSquare },
-  { id: 'preferences', label: 'Приоритеты', icon: ListOrdered },
-  { id: 'documents', label: 'Документы', icon: Upload },
-  { id: 'review', label: 'Отправка', icon: Send },
+const STEP_DEFS = [
+  { id: 'personal', key: 'personal', icon: User },
+  { id: 'education', key: 'education', icon: BookOpen },
+  { id: 'achievements', key: 'achievements', icon: Trophy },
+  { id: 'narrative', key: 'narrative', icon: PenSquare },
+  { id: 'preferences', key: 'preferences', icon: ListOrdered },
+  { id: 'documents', key: 'documents', icon: Upload },
+  { id: 'review', key: 'review', icon: Send },
 ];
 
-const LAST_STEP_INDEX = STEPS.length - 1;
+const LAST_STEP_INDEX = STEP_DEFS.length - 1;
 
 type AchievementDraft = {
   id?: string;
@@ -104,28 +98,17 @@ function resolveInitialStep(application: Application) {
   if (application.currentStep === 'SUBMITTED' || application.status === 'SUBMITTED') {
     return LAST_STEP_INDEX;
   }
-  if (!application.personalData) {
-    return 0;
-  }
-  if (!application.education) {
-    return 1;
-  }
-  if (!application.achievements?.length) {
-    return 2;
-  }
-  if (!hasNarrative(application)) {
-    return 3;
-  }
-  if (!application.preferences?.length) {
-    return 4;
-  }
-  if (application.currentStep === 'DOCUMENTS') {
-    return 5;
-  }
+  if (!application.personalData) return 0;
+  if (!application.education) return 1;
+  if (!application.achievements?.length) return 2;
+  if (!hasNarrative(application)) return 3;
+  if (!application.preferences?.length) return 4;
+  if (application.currentStep === 'DOCUMENTS') return 5;
   return LAST_STEP_INDEX;
 }
 
 export function ApplicationWizardPage() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [application, setApplication] = useState<Application | null>(null);
@@ -148,7 +131,7 @@ export function ApplicationWizardPage() {
     if (!isDirty || !application) return;
 
     if (dirtyDrafts.achievements?.INVALID) {
-      toast.error('Достижения заполнены не полностью (нужны категория, название и год)');
+      toast.error(t('wizard.achievementsInvalid'));
       return;
     }
 
@@ -162,12 +145,12 @@ export function ApplicationWizardPage() {
       if (dirtyDrafts.preferences) promises.push(applicationsApi.updatePreferences(application.id, { preferences: dirtyDrafts.preferences }));
 
       await Promise.all(promises);
-      
+
       setDirtyDrafts({});
-      toast.success('Все изменения успешно сохранены');
-      await loadApplication(); 
+      toast.success(t('wizard.savedAll'));
+      await loadApplication();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Ошибка при сохранении');
+      toast.error(err?.response?.data?.message || t('wizard.saveError'));
     } finally {
       setSaving(false);
     }
@@ -178,19 +161,17 @@ export function ApplicationWizardPage() {
     try {
       const { data } = await applicationsApi.getApplicationById(id);
       setApplication(data);
-      
+
       if (isFirstLoad) {
         setStep(resolveInitialStep(data));
       }
     } catch {
-      toast.error('Не удалось загрузить заявку');
+      toast.error(t('wizard.loadError'));
       navigate('/dashboard');
     } finally {
       setLoading(false);
     }
   };
-
-  
 
   if (loading || !application) return <PageLoader />;
 
@@ -201,11 +182,10 @@ export function ApplicationWizardPage() {
 
   return (
     <div>
-      {/* Step indicator */}
       <div className="mb-8">
-        <h1 className="mb-6 font-display text-3xl text-surface-900">Подача заявки</h1>
+        <h1 className="mb-6 font-display text-3xl text-surface-900">{t('wizard.title')}</h1>
         <div className="flex items-center gap-2 overflow-x-auto pb-2">
-          {STEPS.map((s, idx) => {
+          {STEP_DEFS.map((s, idx) => {
             const Icon = s.icon;
             const isActive = idx === step;
             return (
@@ -219,9 +199,9 @@ export function ApplicationWizardPage() {
                   }`}
                 >
                   <Icon className="h-4 w-4" />
-                  <span className="hidden sm:inline">{s.label}</span>
+                  <span className="hidden sm:inline">{t(`wizard.steps.${s.key}`)}</span>
                 </button>
-                {idx < STEPS.length - 1 && (
+                {idx < STEP_DEFS.length - 1 && (
                   <ChevronRight className="mx-1 h-4 w-4 text-surface-300" />
                 )}
               </div>
@@ -230,7 +210,6 @@ export function ApplicationWizardPage() {
         </div>
       </div>
 
-      {/* Step content */}
       <div className="rounded-2xl border border-surface-200 bg-white p-6 shadow-sm md:p-8">
         <div className={step === 0 ? 'block' : 'hidden'}><PersonalStep application={application} onDraftChange={handleDraftChange} /></div>
         <div className={step === 1 ? 'block' : 'hidden'}><EducationStep application={application} onDraftChange={handleDraftChange} /></div>
@@ -241,7 +220,6 @@ export function ApplicationWizardPage() {
         <div className={step === 6 ? 'block' : 'hidden'}><ReviewStep application={application} /></div>
       </div>
 
-      {/* Navigation */}
       <div className="mt-6 flex items-center justify-between bg-white p-4 rounded-2xl border border-surface-200 shadow-sm">
         <button
           onClick={() => setStep(Math.max(0, step - 1))}
@@ -249,7 +227,7 @@ export function ApplicationWizardPage() {
           className="btn-secondary disabled:opacity-30"
         >
           <ChevronLeft className="h-4 w-4" />
-          Назад
+          {t('wizard.back')}
         </button>
 
         <div className="flex items-center gap-3">
@@ -259,13 +237,13 @@ export function ApplicationWizardPage() {
               disabled={!isDirty || saving}
               className={`btn-secondary ${isDirty ? '!border-brand-500 !text-brand-600 !bg-brand-50' : 'opacity-50'}`}
             >
-              {saving ? <Spinner /> : 'Сохранить изменения'}
+              {saving ? <Spinner /> : t('wizard.saveChanges')}
             </button>
           )}
 
           {step < LAST_STEP_INDEX ? (
             <button onClick={() => setStep(Math.min(LAST_STEP_INDEX, step + 1))} className="btn-primary">
-              Далее <ChevronRight className="h-4 w-4" />
+              {t('wizard.next')} <ChevronRight className="h-4 w-4" />
             </button>
           ) : (
             <SubmitButton application={application} />
@@ -276,8 +254,8 @@ export function ApplicationWizardPage() {
   );
 }
 
-// ==================== Step 1: Personal Data ====================
 function PersonalStep({ application, onDraftChange }: any) {
+  const { t } = useTranslation();
   const pd = application.personalData;
   const user = useAuthStore((s) => s.user);
   const [regions, setRegions] = useState<string[]>([]);
@@ -287,7 +265,7 @@ function PersonalStep({ application, onDraftChange }: any) {
 
   useEffect(() => {
     catalogApi.getRegions().then((r) => setRegions(r.data)).catch(() => {});
-  },[]);
+  }, []);
 
   const [form, setForm] = useState<PersonalData>({
     firstName: user?.firstName || pd?.firstName || '',
@@ -324,7 +302,7 @@ function PersonalStep({ application, onDraftChange }: any) {
   const update = (field: keyof PersonalData, value: string) => {
     setForm((prev) => {
       const next = { ...prev, [field]: value };
-      onDraftChange('personal', next); 
+      onDraftChange('personal', next);
       return next;
     });
   };
@@ -335,101 +313,98 @@ function PersonalStep({ application, onDraftChange }: any) {
       return;
     }
     let digits = value.replace(/\D/g, '');
-    
+
     if (digits.startsWith('7') || digits.startsWith('8')) {
       digits = digits.slice(1);
     }
-    
+
     update('phone', '+7' + digits.slice(0, 10));
   };
 
-  
-
   return (
     <div>
-      <h2 className="mb-6 font-display text-2xl text-surface-800">Личные данные</h2>
+      <h2 className="mb-6 font-display text-2xl text-surface-800">{t('wizard.personal.title')}</h2>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Имя *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.firstName')} *</label>
           <input value={form.firstName} disabled className="input-field bg-surface-100" />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Фамилия *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.lastName')} *</label>
           <input value={form.lastName} disabled className="input-field bg-surface-100" />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Отчество</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.patronymic')}</label>
           <input value={form.patronymic || ''} onChange={(e) => update('patronymic', e.target.value)} className="input-field" />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">ИИН</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.iin')}</label>
           <input value={form.iin || ''} disabled className="input-field font-mono bg-surface-100" />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Дата рождения *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.birthDate')} *</label>
           <input type="date" value={form.birthDate} onChange={(e) => update('birthDate', e.target.value)} className="input-field" required />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Пол *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.gender')} *</label>
           <select value={form.gender} onChange={(e) => update('gender', e.target.value)} className="input-field">
-            <option value="">Выберите</option>
-            <option value="MALE">Мужской</option>
-            <option value="FEMALE">Женский</option>
+            <option value="">{t('wizard.personal.selectPlaceholder')}</option>
+            <option value="MALE">{t('wizard.personal.genderMale')}</option>
+            <option value="FEMALE">{t('wizard.personal.genderFemale')}</option>
           </select>
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Телефон *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.phone')} *</label>
           <input value={form.phone} onChange={(e) => handlePhoneChange(e.target.value)} className="input-field" placeholder="+77001234567" />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Гражданство *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.nationality')} *</label>
           <select value={form.nationality} onChange={(e) => update('nationality', e.target.value)} className="input-field">
-            <option value="">Выберите</option>
+            <option value="">{t('wizard.personal.selectPlaceholder')}</option>
             {nationalities.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Город *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.city')} *</label>
           <select value={form.city} onChange={(e) => update('city', e.target.value)} className="input-field">
-            <option value="">Выберите</option>
+            <option value="">{t('wizard.personal.selectPlaceholder')}</option>
             {cities.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Адрес *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.address')} *</label>
           <input value={form.address} onChange={(e) => update('address', e.target.value)} className="input-field" />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Регион проживания *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.personal.region')} *</label>
           <select value={form.regionOfResidence} onChange={(e) => update('regionOfResidence', e.target.value)} className="input-field" required>
-            <option value="">Выберите регион</option>
+            <option value="">{t('wizard.personal.selectRegion')}</option>
             {regions.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-700">
-            Социальный статус
-            <span className="ml-1 text-xs text-surface-400 font-normal">(Может влиять на квоты)</span>
+            {t('wizard.personal.socialStatus')}
+            <span className="ml-1 text-xs text-surface-400 font-normal">{t('wizard.personal.socialHint')}</span>
           </label>
           <select value={form.socialStatus} onChange={(e) => update('socialStatus', e.target.value)} className="input-field">
-            <option value="NONE">Нет (на общих основаниях)</option>
-            <option value="ORPHAN">Сирота / Оставшийся без попечения</option>
-            <option value="LARGE_FAMILY">Многодетная семья</option>
-            <option value="DISABILITY">Инвалидность (1-2 группа)</option>
-            <option value="LOW_INCOME">Низкий доход</option>
-            <option value="RURAL">Сельская квота</option>
+            <option value="NONE">{t('socialStatus.NONE')}</option>
+            <option value="ORPHAN">{t('socialStatus.ORPHAN')}</option>
+            <option value="LARGE_FAMILY">{t('socialStatus.LARGE_FAMILY')}</option>
+            <option value="DISABILITY">{t('socialStatus.DISABILITY')}</option>
+            <option value="LOW_INCOME">{t('socialStatus.LOW_INCOME')}</option>
+            <option value="RURAL">{t('socialStatus.RURAL')}</option>
           </select>
         </div>
       </div>
-      
     </div>
   );
 }
 
-// ==================== Step 2: Education ====================
 function EducationStep({ application, onDraftChange }: any) {
+  const { t } = useTranslation();
   const ed = application.education;
-  
+
   const ENT_PROFILES = [
     'Математика - Физика',
     'Математика - Информатика',
@@ -441,7 +416,7 @@ function EducationStep({ application, onDraftChange }: any) {
     'Всемирная история - Основы права',
     'Казахский язык - Казахская литература',
     'Русский язык - Русская литература',
-    'Творческий экзамен'
+    'Творческий экзамен',
   ];
 
   const [form, setForm] = useState({
@@ -460,71 +435,71 @@ function EducationStep({ application, onDraftChange }: any) {
         ...next,
         gpa: Number(next.gpa) || 0,
         entScore: Number(next.entScore) || 0,
-      }); 
+      });
       return next;
     });
   };
 
   return (
     <div>
-      <h2 className="mb-6 font-display text-2xl text-surface-800">Образование и ЕНТ</h2>
+      <h2 className="mb-6 font-display text-2xl text-surface-800">{t('wizard.education.title')}</h2>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Название школы *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.school')} *</label>
           <input value={form.schoolName} onChange={(e) => update('schoolName', e.target.value)} className="input-field" />
         </div>
-        
+
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Год окончания *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.year')} *</label>
           <input type="number" value={form.graduationYear} onChange={(e) => update('graduationYear', +e.target.value)} className="input-field" min={2000} max={2030} />
         </div>
-        
+
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">GPA (0-5) *</label>
-          <input 
-            type="number" 
-            value={form.gpa} 
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.gpa')} *</label>
+          <input
+            type="number"
+            value={form.gpa}
             onChange={(e) => {
               const val = e.target.value;
               if (val === '') { update('gpa', ''); return; }
               const num = parseFloat(val);
               update('gpa', num > 5 ? '5' : val);
-            }} 
-            className="input-field" 
-            step={0.1} 
+            }}
+            className="input-field"
+            step={0.1}
           />
         </div>
-        
+
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Балл ЕНТ (0-140) *</label>
-          <input 
-            type="number" 
-            value={form.entScore} 
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.entScore')} *</label>
+          <input
+            type="number"
+            value={form.entScore}
             onChange={(e) => {
               const val = e.target.value;
               if (val === '') { update('entScore', ''); return; }
-              const num = parseInt(val, 10); 
+              const num = parseInt(val, 10);
               update('entScore', num > 140 ? '140' : num.toString());
-            }} 
-            className="input-field" 
+            }}
+            className="input-field"
           />
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-100">
-            <div 
-              className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-300" 
-              style={{ width: `${(Number(form.entScore) / 140) * 100}%` }} 
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-300"
+              style={{ width: `${(Number(form.entScore) / 140) * 100}%` }}
             />
           </div>
         </div>
-        
+
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Номер сертификата ЕНТ *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.entCertificate')} *</label>
           <input value={form.entCertificateNum} onChange={(e) => update('entCertificateNum', e.target.value)} className="input-field font-mono" />
         </div>
-        
+
         <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-medium text-surface-700">Профиль ЕНТ *</label>
+          <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('wizard.education.entProfile')} *</label>
           <select value={form.entProfile} onChange={(e) => update('entProfile', e.target.value)} className="input-field">
-            <option value="">Выберите профильные предметы</option>
+            <option value="">{t('wizard.education.selectProfile')}</option>
             {ENT_PROFILES.map(p => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
@@ -533,16 +508,16 @@ function EducationStep({ application, onDraftChange }: any) {
   );
 }
 
-// ==================== Step 3: Achievements ====================
 function AchievementsStep({ application, onDraftChange }: any) {
+  const { t } = useTranslation();
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [loadingDocuments, setLoadingDocuments] = useState(true);
   const [uploadingAchievementId, setUploadingAchievementId] = useState<string | null>(null);
-  
-   const [achievements, setAchievements] = useState<AchievementDraft[]>(
+
+  const [achievements, setAchievements] = useState<AchievementDraft[]>(
     application.achievements?.length
       ? application.achievements.map(mapAchievementToDraft)
-      : [] 
+      : []
   );
 
   useEffect(() => {
@@ -562,7 +537,7 @@ function AchievementsStep({ application, onDraftChange }: any) {
       const { data } = await documentsApi.getDocuments(application.id);
       setDocuments(data);
     } catch {
-      toast.error('Не удалось загрузить подтверждающие документы');
+      toast.error(t('wizard.achievements.loadEvidenceError'));
     } finally {
       setLoadingDocuments(false);
     }
@@ -607,7 +582,7 @@ function AchievementsStep({ application, onDraftChange }: any) {
 
   const addAchievement = () => {
     if (achievements.length >= 20) {
-      toast.error('Максимум 20 достижений');
+      toast.error(t('wizard.achievements.max'));
       return;
     }
     setAchievements((prev) => {
@@ -620,13 +595,13 @@ function AchievementsStep({ application, onDraftChange }: any) {
   const removeAchievement = (index: number) => {
     const achievement = achievements[index];
     if (achievement.id && documents.some((doc) => doc.achievementId === achievement.id)) {
-      toast.error('Сначала удалите подтверждающие документы этого достижения');
+      toast.error(t('wizard.achievements.deleteFirst'));
       return;
     }
 
     setAchievements((prev) => {
       const next = prev.filter((_, idx) => idx !== index);
-      notifyParent(next); 
+      notifyParent(next);
       return next;
     });
   };
@@ -640,15 +615,14 @@ function AchievementsStep({ application, onDraftChange }: any) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // PDF validation
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      toast.error('Пожалуйста, загружайте только PDF файлы');
+      toast.error(t('wizard.achievements.pdfOnly'));
       e.target.value = '';
       return;
     }
 
     if (!achievement.id) {
-      toast.error('Сначала сохраните изменения (кнопка внизу экрана), затем прикрепите подтверждение');
+      toast.error(t('wizard.achievements.saveFirstUpload'));
       return;
     }
 
@@ -656,12 +630,12 @@ function AchievementsStep({ application, onDraftChange }: any) {
     try {
       await documentsApi.uploadDocument(application.id, 'ACHIEVEMENT_EVIDENCE', file, achievement.id);
       await loadDocuments();
-      toast.success('Подтверждение достижения загружено');
+      toast.success(t('wizard.achievements.uploaded'));
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось загрузить подтверждение');
+      toast.error(err?.response?.data?.message || t('wizard.achievements.uploadError'));
     } finally {
       setUploadingAchievementId(null);
-      e.target.value = ''; 
+      e.target.value = '';
     }
   };
 
@@ -669,9 +643,9 @@ function AchievementsStep({ application, onDraftChange }: any) {
     try {
       await documentsApi.deleteDocument(application.id, documentId);
       await loadDocuments();
-      toast.success('Подтверждение удалено');
+      toast.success(t('wizard.achievements.deleteEvidence'));
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось удалить подтверждение');
+      toast.error(err?.response?.data?.message || t('wizard.achievements.deleteEvidenceError'));
     }
   };
 
@@ -681,21 +655,22 @@ function AchievementsStep({ application, onDraftChange }: any) {
       const { data } = await documentsApi.downloadDocument(application.id, doc.id);
       downloadBlob(data, doc.fileName);
     } catch {
-      toast.error('Не удалось скачать подтверждение');
+      toast.error(t('wizard.achievements.downloadError'));
     }
   };
 
+  const categoryOptions: AchievementCategory[] = ['OLYMPIAD', 'COMPETITION', 'SPORTS', 'SCIENCE', 'PROJECT', 'VOLUNTEERING', 'LEADERSHIP', 'CREATIVE', 'OTHER'];
+  const levelOptions: AchievementLevel[] = ['SCHOOL', 'DISTRICT', 'CITY', 'REGIONAL', 'NATIONAL', 'INTERNATIONAL'];
+  const resultOptions: AchievementResult[] = ['WINNER', 'PRIZE_WINNER', 'FIRST_PLACE', 'SECOND_PLACE', 'THIRD_PLACE', 'FINALIST', 'PARTICIPANT', 'OTHER'];
+
   return (
     <div>
-      <h2 className="mb-2 font-display text-2xl text-surface-800">Достижения</h2>
-      <p className="mb-6 text-sm text-surface-500">
-        Добавьте олимпиады, соревнования, проекты, волонтёрство и другие достижения.
-        Раздел можно оставить пустым, если пока нечего указать.
-      </p>
+      <h2 className="mb-2 font-display text-2xl text-surface-800">{t('wizard.achievements.title')}</h2>
+      <p className="mb-6 text-sm text-surface-500">{t('wizard.achievements.subtitle')}</p>
 
       {achievements.length === 0 && (
         <div className="mb-6 rounded-xl border border-dashed border-surface-300 bg-surface-50/50 p-8 text-center">
-          <p className="text-surface-500">Достижения пока не добавлены.</p>
+          <p className="text-surface-500">{t('wizard.achievements.empty')}</p>
         </div>
       )}
 
@@ -703,7 +678,7 @@ function AchievementsStep({ application, onDraftChange }: any) {
         {achievements.map((achievement, index) => (
           <div key={index} className="rounded-xl border border-surface-200 bg-surface-50/50 p-5">
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-semibold text-brand-600">Достижение #{index + 1}</span>
+              <span className="text-sm font-semibold text-brand-600">{t('wizard.achievements.item', { n: index + 1 })}</span>
               <button onClick={() => removeAchievement(index)} className="text-red-400 hover:text-red-600" type="button">
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -711,53 +686,53 @@ function AchievementsStep({ application, onDraftChange }: any) {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Категория</label>
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.category')}</label>
                 <select value={achievement.category} onChange={(e) => updateAchievement(index, 'category', e.target.value)} className="input-field text-sm">
-                  <option value="">Выберите категорию</option>
-                  {Object.entries(ACHIEVEMENT_CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  <option value="">{t('wizard.achievements.selectCategory')}</option>
+                  {categoryOptions.map((value) => <option key={value} value={value}>{t(`achievementCategory.${value}`)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Год</label>
-                <input 
-                  type="text" 
-                  value={achievement.year} 
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.year')}</label>
+                <input
+                  type="text"
+                  value={achievement.year}
                   onChange={(e) => {
                     const val = e.target.value.replace(/\D/g, '').slice(0, 4);
                     updateAchievement(index, 'year', val);
-                  }} 
-                  className="input-field text-sm" 
-                  placeholder="2023" 
+                  }}
+                  className="input-field text-sm"
+                  placeholder="2023"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Название достижения</label>
-                <input value={achievement.title} onChange={(e) => updateAchievement(index, 'title', e.target.value)} className="input-field text-sm" placeholder="Например, Республиканская олимпиада" />
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.name')}</label>
+                <input value={achievement.title} onChange={(e) => updateAchievement(index, 'title', e.target.value)} className="input-field text-sm" placeholder={t('wizard.achievements.namePlaceholder')} />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Организатор</label>
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.organizer')}</label>
                 <input value={achievement.organizer} onChange={(e) => updateAchievement(index, 'organizer', e.target.value)} className="input-field text-sm" />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Предмет / направление</label>
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.subject')}</label>
                 <input value={achievement.subjectArea} onChange={(e) => updateAchievement(index, 'subjectArea', e.target.value)} className="input-field text-sm" />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Уровень</label>
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.level')}</label>
                 <select value={achievement.achievementLevel} onChange={(e) => updateAchievement(index, 'achievementLevel', e.target.value)} className="input-field text-sm">
-                  <option value="">Не указан</option>
-                  {Object.entries(ACHIEVEMENT_LEVEL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  <option value="">{t('wizard.achievements.levelEmpty')}</option>
+                  {levelOptions.map((value) => <option key={value} value={value}>{t(`achievementLevel.${value}`)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Результат</label>
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.result')}</label>
                 <select value={achievement.result} onChange={(e) => updateAchievement(index, 'result', e.target.value)} className="input-field text-sm">
-                  <option value="">Не указан</option>
-                  {Object.entries(ACHIEVEMENT_RESULT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  <option value="">{t('wizard.achievements.resultEmpty')}</option>
+                  {resultOptions.map((value) => <option key={value} value={value}>{t(`achievementResult.${value}`)}</option>)}
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-surface-600">Описание</label>
+                <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.achievements.description')}</label>
                 <textarea value={achievement.description} onChange={(e) => updateAchievement(index, 'description', e.target.value)} className="input-field min-h-[90px] resize-y text-sm" />
               </div>
             </div>
@@ -765,7 +740,7 @@ function AchievementsStep({ application, onDraftChange }: any) {
             <div className="mt-5 rounded-xl border border-surface-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-surface-800">Подтверждающие документы</p>
+                  <p className="text-sm font-semibold text-surface-800">{t('wizard.achievements.evidence')}</p>
                 </div>
               </div>
 
@@ -786,17 +761,17 @@ function AchievementsStep({ application, onDraftChange }: any) {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-surface-400">Документы пока не загружены.</p>
+                    <p className="text-sm text-surface-400">{t('wizard.achievements.noDocs')}</p>
                   )}
 
                   <div className="mt-4">
                     <label className="btn-secondary cursor-pointer relative overflow-hidden inline-flex items-center gap-2">
                       {uploadingAchievementId === achievement.id ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
-                      <span>{uploadingAchievementId === achievement.id ? 'Загрузка...' : 'Загрузить файл'}</span>
-                      <input 
-                        type="file" 
+                      <span>{uploadingAchievementId === achievement.id ? t('wizard.achievements.uploading') : t('wizard.achievements.uploadFile')}</span>
+                      <input
+                        type="file"
                         accept=".pdf"
-                        className="absolute inset-0 opacity-0 cursor-pointer hidden" 
+                        className="absolute inset-0 opacity-0 cursor-pointer hidden"
                         onChange={(e) => handleDirectEvidenceUpload(e, achievement)}
                         disabled={uploadingAchievementId === achievement.id}
                       />
@@ -804,7 +779,7 @@ function AchievementsStep({ application, onDraftChange }: any) {
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-surface-400">Сначала сохраните изменения внизу экрана, затем прикрепите файлы.</p>
+                <p className="text-sm text-surface-400">{t('wizard.achievements.saveFirst')}</p>
               )}
             </div>
           </div>
@@ -813,15 +788,15 @@ function AchievementsStep({ application, onDraftChange }: any) {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <button onClick={addAchievement} type="button" className="btn-ghost text-brand-600">
-          <Plus className="h-4 w-4" /> Добавить достижение
+          <Plus className="h-4 w-4" /> {t('wizard.achievements.add')}
         </button>
       </div>
     </div>
   );
 }
 
-// ==================== Step 4: Narrative ====================
-function NarrativeStep({ application, onDraftChange }: any) { 
+function NarrativeStep({ application, onDraftChange }: any) {
+  const { t } = useTranslation();
   const [essay, setEssay] = useState(application.essay || '');
   const [motivationLetter, setMotivationLetter] = useState(application.motivationLetter || '');
 
@@ -830,54 +805,48 @@ function NarrativeStep({ application, onDraftChange }: any) {
     setMotivationLetter(application.motivationLetter || '');
   }, [application.essay, application.motivationLetter]);
 
-  
-
   return (
     <div>
-      <h2 className="mb-2 font-display text-2xl text-surface-800">Эссе и мотивация</h2>
-      <p className="mb-6 text-sm text-surface-500">
-        Эти тексты будут видеть reviewer и, позже, AI-анализ. Можно сохранить даже черновой вариант.
-      </p>
+      <h2 className="mb-2 font-display text-2xl text-surface-800">{t('wizard.narrative.title')}</h2>
+      <p className="mb-6 text-sm text-surface-500">{t('wizard.narrative.subtitle')}</p>
 
       <div className="space-y-5">
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="block text-sm font-medium text-surface-700">Эссе</label>
+            <label className="block text-sm font-medium text-surface-700">{t('wizard.narrative.essay')}</label>
             <span className="text-xs text-surface-400">{essay.length}/10000</span>
           </div>
-          <textarea 
-            value={essay} 
-            onChange={(e) => { 
-            setEssay(e.target.value); 
-            onDraftChange('narrative', { essay: e.target.value, motivationLetter }); 
-            }} 
-          className="input-field min-h-[180px] resize-y mt-2" 
-        />
+          <textarea
+            value={essay}
+            onChange={(e) => {
+              setEssay(e.target.value);
+              onDraftChange('narrative', { essay: e.target.value, motivationLetter });
+            }}
+            className="input-field min-h-[180px] resize-y mt-2"
+          />
         </div>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="block text-sm font-medium text-surface-700">Мотивационное письмо</label>
+            <label className="block text-sm font-medium text-surface-700">{t('wizard.narrative.motivation')}</label>
             <span className="text-xs text-surface-400">{motivationLetter.length}/10000</span>
           </div>
-          <textarea 
-              value={motivationLetter} 
-              onChange={(e) => { 
-              setMotivationLetter(e.target.value); 
-              onDraftChange('narrative', { essay, motivationLetter: e.target.value }); 
-           }} 
-          className="input-field min-h-[180px] resize-y mt-2" 
+          <textarea
+            value={motivationLetter}
+            onChange={(e) => {
+              setMotivationLetter(e.target.value);
+              onDraftChange('narrative', { essay, motivationLetter: e.target.value });
+            }}
+            className="input-field min-h-[180px] resize-y mt-2"
           />
         </div>
       </div>
-
-      
     </div>
   );
 }
 
-// ==================== Step 5: Preferences ====================
 function PreferencesStep({ application, onDraftChange }: any) {
+  const { t } = useTranslation();
   const [preferences, setPreferences] = useState<Preference[]>(
     application.preferences?.length
       ? application.preferences
@@ -891,7 +860,7 @@ function PreferencesStep({ application, onDraftChange }: any) {
   useEffect(() => {
     catalogApi.getRegions().then((r) => setRegions(r.data));
     catalogApi.getPrograms({ limit: 10000 }).then((r) => setAllPrograms(r.data.content));
-    
+
     if (application.preferences?.length) {
       application.preferences.forEach((pref: Preference) => {
         if (pref.regionId) loadUniversitiesForRegion(pref.regionId);
@@ -900,20 +869,20 @@ function PreferencesStep({ application, onDraftChange }: any) {
   }, []);
 
   const loadUniversitiesForRegion = async (region: string) => {
-    if (!region || universitiesByRegion[region]) return; // Уже загружено
+    if (!region || universitiesByRegion[region]) return;
 
     try {
       const { data } = await catalogApi.getUniversities(region);
       setUniversitiesByRegion(prev => ({ ...prev, [region]: data }));
     } catch {
-      toast.error(`Не удалось загрузить ВУЗы для региона ${region}`);
+      toast.error(t('wizard.preferences.loadUniError', { region }));
     }
   };
 
   const notifyParent = (next: Preference[]) => onDraftChange('preferences', next);
 
   const addPreference = () => {
-    if (preferences.length >= 4) return toast.error('Максимум 4 приоритета');
+    if (preferences.length >= 4) return toast.error(t('wizard.preferences.max'));
     setPreferences((prev) => {
       const next = [...prev, { priority: prev.length + 1, regionId: '', universityId: '', programId: '' }];
       notifyParent(next);
@@ -950,23 +919,21 @@ function PreferencesStep({ application, onDraftChange }: any) {
 
   return (
     <div>
-      <h2 className="mb-2 font-display text-2xl text-surface-800">Выбор программ</h2>
-      <p className="mb-6 text-sm text-surface-500">
-        Добавьте до 4 приоритетных программ обучения
-      </p>
+      <h2 className="mb-2 font-display text-2xl text-surface-800">{t('wizard.preferences.title')}</h2>
+      <p className="mb-6 text-sm text-surface-500">{t('wizard.preferences.subtitle')}</p>
 
       <div className="space-y-4">
         {preferences.map((pref, idx) => {
           const availableUniversities = pref.regionId ? (universitiesByRegion[pref.regionId] || []) : [];
-          const availablePrograms = pref.universityId 
-            ? allPrograms.filter(p => p.universityId === pref.universityId) 
+          const availablePrograms = pref.universityId
+            ? allPrograms.filter(p => p.universityId === pref.universityId)
             : [];
 
           return (
             <div key={idx} className="rounded-xl border border-surface-200 bg-surface-50/50 p-5">
               <div className="mb-4 flex items-center justify-between">
                 <span className="text-sm font-semibold text-brand-600">
-                  Приоритет #{pref.priority}
+                  {t('wizard.preferences.priority', { n: pref.priority })}
                 </span>
                 {preferences.length > 1 && (
                   <button onClick={() => removePreference(idx)} className="text-red-400 hover:text-red-600">
@@ -975,43 +942,40 @@ function PreferencesStep({ application, onDraftChange }: any) {
                 )}
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                {/* РЕГИОН */}
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-surface-600">Регион</label>
+                  <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.preferences.region')}</label>
                   <select
                     value={pref.regionId}
                     onChange={(e) => updatePref(idx, 'regionId', e.target.value)}
                     className="input-field text-sm"
                   >
-                    <option value="">Выберите регион</option>
+                    <option value="">{t('wizard.preferences.selectRegion')}</option>
                     {regions.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </div>
 
-                {/* ВУЗ */}
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-surface-600">ВУЗ</label>
+                  <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.preferences.university')}</label>
                   <select
                     value={pref.universityId}
                     onChange={(e) => updatePref(idx, 'universityId', e.target.value)}
                     disabled={!pref.regionId}
                     className="input-field text-sm disabled:bg-surface-100 disabled:opacity-50"
                   >
-                    <option value="">{pref.regionId ? 'Выберите вуз' : 'Сначала выберите регион'}</option>
+                    <option value="">{pref.regionId ? t('wizard.preferences.selectUniversity') : t('wizard.preferences.regionFirst')}</option>
                     {availableUniversities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                   </select>
                 </div>
 
-                {/* ПРОГРАММА */}
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-surface-600">Программа</label>
+                  <label className="mb-1.5 block text-xs font-medium text-surface-600">{t('wizard.preferences.program')}</label>
                   <select
                     value={pref.programId}
                     onChange={(e) => updatePref(idx, 'programId', e.target.value)}
                     disabled={!pref.universityId}
                     className="input-field text-sm disabled:bg-surface-100 disabled:opacity-50"
                   >
-                    <option value="">{pref.universityId ? 'Выберите программу' : 'Сначала выберите ВУЗ'}</option>
+                    <option value="">{pref.universityId ? t('wizard.preferences.selectProgram') : t('wizard.preferences.universityFirst')}</option>
                     {availablePrograms.map((p) => (
                       <option key={p.id} value={p.id}>{p.programName} ({p.programCode})</option>
                     ))}
@@ -1025,25 +989,25 @@ function PreferencesStep({ application, onDraftChange }: any) {
 
       <div className="mt-4 flex items-center justify-between">
         <button onClick={addPreference} disabled={preferences.length >= 4} className="btn-ghost text-brand-600 disabled:opacity-30">
-          <Plus className="h-4 w-4" /> Добавить приоритет
+          <Plus className="h-4 w-4" /> {t('wizard.preferences.add')}
         </button>
       </div>
     </div>
   );
 }
 
-// ==================== Step 6: Documents ====================
 function DocumentsStep({ application }: { application: Application }) {
+  const { t } = useTranslation();
   const applicationId = application.id;
   const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadingType, setUploadingType] = useState<string | null>(null);
 
   const MANDATORY_DOCS = [
-    { type: 'ID_CARD', title: 'Удостоверение личности' },
-    { type: 'CERTIFICATE', title: 'Аттестат / Диплом' },
-    { type: 'ENT_RESULT', title: 'Сертификат ЕНТ' },
-    { type: 'TRANSCRIPT', title: 'Транскрипт (при наличии)' }
+    { type: 'ID_CARD', title: t('wizard.documents.idCard') },
+    { type: 'CERTIFICATE', title: t('wizard.documents.certificate') },
+    { type: 'ENT_RESULT', title: t('wizard.documents.entResult') },
+    { type: 'TRANSCRIPT', title: t('wizard.documents.transcript') },
   ];
 
   useEffect(() => {
@@ -1055,7 +1019,7 @@ function DocumentsStep({ application }: { application: Application }) {
       const { data } = await documentsApi.getDocuments(applicationId);
       setDocuments(data);
     } catch {
-      toast.error('Не удалось загрузить документы');
+      toast.error(t('wizard.documents.loadError'));
     } finally {
       setLoading(false);
     }
@@ -1066,7 +1030,7 @@ function DocumentsStep({ application }: { application: Application }) {
     if (!file) return;
 
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      toast.error('Пожалуйста, загружайте только PDF файлы');
+      toast.error(t('wizard.documents.pdfOnly'));
       e.target.value = '';
       return;
     }
@@ -1074,23 +1038,23 @@ function DocumentsStep({ application }: { application: Application }) {
     setUploadingType(type);
     try {
       await documentsApi.uploadDocument(applicationId, type, file);
-      toast.success('Документ успешно загружен');
+      toast.success(t('wizard.documents.uploaded'));
       await loadDocs();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Ошибка загрузки документа');
+      toast.error(err?.response?.data?.message || t('wizard.documents.uploadError'));
     } finally {
       setUploadingType(null);
-      e.target.value = ''; 
+      e.target.value = '';
     }
   };
 
   const handleDelete = async (docId: string) => {
     try {
       await documentsApi.deleteDocument(applicationId, docId);
-      toast.success('Документ удалён');
+      toast.success(t('wizard.documents.deleted'));
       await loadDocs();
     } catch {
-      toast.error('Ошибка удаления');
+      toast.error(t('wizard.documents.deleteError'));
     }
   };
 
@@ -1100,7 +1064,7 @@ function DocumentsStep({ application }: { application: Application }) {
       const { data } = await documentsApi.downloadDocument(applicationId, doc.id);
       downloadBlob(data, doc.fileName);
     } catch {
-      toast.error('Не удалось скачать документ');
+      toast.error(t('wizard.documents.downloadError'));
     }
   };
 
@@ -1108,11 +1072,8 @@ function DocumentsStep({ application }: { application: Application }) {
 
   return (
     <div>
-      <h2 className="mb-2 font-display text-2xl text-surface-800">Обязательные документы</h2>
-      <p className="mb-6 text-sm text-surface-500">
-        Пожалуйста, загрузите сканированные копии или качественные фотографии следующих документов.
-        Без них заявку отправить нельзя.
-      </p>
+      <h2 className="mb-2 font-display text-2xl text-surface-800">{t('wizard.documents.title')}</h2>
+      <p className="mb-6 text-sm text-surface-500">{t('wizard.documents.subtitle')}</p>
 
       <div className="space-y-4">
         {MANDATORY_DOCS.map((mandatorySlot) => {
@@ -1126,11 +1087,11 @@ function DocumentsStep({ application }: { application: Application }) {
                   <div className="mt-1 flex items-center gap-2">
                     <span className="text-sm text-surface-600">{uploadedDoc.fileName}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${DOCUMENT_VERIFICATION_COLORS[uploadedDoc.verificationStatus || 'PENDING']}`}>
-                      {DOCUMENT_VERIFICATION_LABELS[uploadedDoc.verificationStatus || 'PENDING']}
+                      {t(`documentVerification.${uploadedDoc.verificationStatus || 'PENDING'}`)}
                     </span>
                   </div>
                 ) : (
-                  <p className="mt-1 text-sm text-red-500">Документ не загружен</p>
+                  <p className="mt-1 text-sm text-red-500">{t('wizard.documents.notUploaded')}</p>
                 )}
               </div>
 
@@ -1138,20 +1099,20 @@ function DocumentsStep({ application }: { application: Application }) {
                 {uploadedDoc ? (
                   <>
                     <button onClick={() => handleDownload(uploadedDoc)} className="btn-secondary px-3 py-2 text-brand-600">
-                      <Download className="h-4 w-4" /> Скачать
+                      <Download className="h-4 w-4" /> {t('wizard.documents.download')}
                     </button>
                     <button onClick={() => handleDelete(uploadedDoc.id)} className="btn-secondary px-3 py-2 text-red-500 hover:bg-red-50">
-                      <Trash2 className="h-4 w-4" /> Удалить
+                      <Trash2 className="h-4 w-4" /> {t('wizard.documents.delete')}
                     </button>
                   </>
                 ) : (
                   <label className="btn-primary cursor-pointer relative overflow-hidden">
                     {uploadingType === mandatorySlot.type ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
-                    <span>{uploadingType === mandatorySlot.type ? 'Загрузка...' : 'Загрузить файл'}</span>
-                    <input 
-                      type="file" 
+                    <span>{uploadingType === mandatorySlot.type ? t('wizard.documents.uploading') : t('wizard.documents.upload')}</span>
+                    <input
+                      type="file"
                       accept=".pdf"
-                      className="absolute inset-0 opacity-0 cursor-pointer hidden" 
+                      className="absolute inset-0 opacity-0 cursor-pointer hidden"
                       onChange={(e) => handleUploadDirectly(e, mandatorySlot.type as DocumentType)}
                     />
                   </label>
@@ -1165,76 +1126,56 @@ function DocumentsStep({ application }: { application: Application }) {
   );
 }
 
-// ==================== Step 7: Review & Submit ====================
-
-// Словарь для перевода соц. статуса
-const SOCIAL_STATUS_LABELS: Record<string, string> = {
-  NONE: 'Нет (на общих основаниях)',
-  ORPHAN: 'Сирота / Оставшийся без попечения',
-  LARGE_FAMILY: 'Многодетная семья',
-  DISABILITY: 'Инвалидность (1-2 группа)',
-  LOW_INCOME: 'Низкий доход',
-  RURAL: 'Сельская квота',
-};
-
 function ReviewStep({ application }: { application: Application }) {
+  const { t } = useTranslation();
   const pd = application.personalData;
   const ed = application.education;
 
   return (
     <div>
-      <h2 className="mb-6 font-display text-2xl text-surface-800">Проверьте данные</h2>
+      <h2 className="mb-6 font-display text-2xl text-surface-800">{t('wizard.review.title')}</h2>
 
-      {/* Personal */}
       <div className="mb-6">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">
-          Личные данные
-        </h3>
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">{t('wizard.review.personalData')}</h3>
         <div className="rounded-xl bg-surface-50 p-5">
           {pd ? (
             <div className="grid gap-2 text-sm sm:grid-cols-2">
-              <p><span className="text-surface-500">Имя:</span> {pd.firstName} {pd.lastName}</p>
-              <p><span className="text-surface-500">ИИН:</span> <span className="font-mono">{application.iin}</span></p>
-              <p><span className="text-surface-500">Телефон:</span> {pd.phone}</p>
-              <p><span className="text-surface-500">Город:</span> {pd.city}</p>
-              <p><span className="text-surface-500">Регион:</span> {pd.regionOfResidence || 'Не указан'}</p>
+              <p><span className="text-surface-500">{t('wizard.review.name')}</span> {pd.firstName} {pd.lastName}</p>
+              <p><span className="text-surface-500">{t('wizard.review.iin')}</span> <span className="font-mono">{application.iin}</span></p>
+              <p><span className="text-surface-500">{t('wizard.review.phone')}</span> {pd.phone}</p>
+              <p><span className="text-surface-500">{t('wizard.review.city')}</span> {pd.city}</p>
+              <p><span className="text-surface-500">{t('wizard.review.region')}</span> {pd.regionOfResidence || t('wizard.review.regionEmpty')}</p>
               <p>
-                <span className="text-surface-500">Соц. статус: </span> 
+                <span className="text-surface-500">{t('wizard.review.socialStatus')} </span>
                 <span className="font-medium text-surface-700">
-                  {SOCIAL_STATUS_LABELS[pd.socialStatus || 'NONE'] || 'Нет'}
+                  {pd.socialStatus ? t(`socialStatus.${pd.socialStatus}`) : t('wizard.review.socialEmpty')}
                 </span>
               </p>
             </div>
           ) : (
-            <p className="text-sm text-red-500">Личные данные не заполнены</p>
+            <p className="text-sm text-red-500">{t('wizard.review.personalEmpty')}</p>
           )}
         </div>
       </div>
 
-      {/* Education */}
       <div className="mb-6">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">
-          Образование
-        </h3>
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">{t('wizard.review.education')}</h3>
         <div className="rounded-xl bg-surface-50 p-5">
           {ed ? (
             <div className="grid gap-2 text-sm sm:grid-cols-2">
-              <p><span className="text-surface-500">Школа:</span> {ed.schoolName}</p>
-              <p><span className="text-surface-500">Год выпуска:</span> {ed.graduationYear}</p>
-              <p><span className="text-surface-500">GPA:</span> {ed.gpa}</p>
-              <p><span className="text-surface-500">Балл ЕНТ:</span> {ed.entScore}/140</p>
+              <p><span className="text-surface-500">{t('wizard.review.school')}</span> {ed.schoolName}</p>
+              <p><span className="text-surface-500">{t('wizard.review.year')}</span> {ed.graduationYear}</p>
+              <p><span className="text-surface-500">{t('wizard.review.gpa')}</span> {ed.gpa}</p>
+              <p><span className="text-surface-500">{t('wizard.review.ent')}</span> {ed.entScore}/140</p>
             </div>
           ) : (
-            <p className="text-sm text-red-500">Образование не заполнено</p>
+            <p className="text-sm text-red-500">{t('wizard.review.educationEmpty')}</p>
           )}
         </div>
       </div>
 
-      {/* Achievements */}
       <div className="mb-6">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">
-          Достижения
-        </h3>
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">{t('wizard.review.achievements')}</h3>
         <div className="rounded-xl bg-surface-50 p-5">
           {application.achievements && application.achievements.length > 0 ? (
             <div className="space-y-3 text-sm">
@@ -1242,7 +1183,7 @@ function ReviewStep({ application }: { application: Application }) {
                 <div key={achievement.id || `${achievement.title}-${index}`} className="rounded-xl bg-white p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-brand-600">
-                      {ACHIEVEMENT_CATEGORY_LABELS[achievement.category]}
+                      {t(`achievementCategory.${achievement.category}`)}
                     </span>
                     <span className="text-surface-800 break-words">{achievement.title}</span>
                     <span className="text-surface-400">•</span>
@@ -1251,10 +1192,10 @@ function ReviewStep({ application }: { application: Application }) {
                   {(achievement.achievementLevel || achievement.result || achievement.subjectArea) && (
                     <p className="mt-2 text-surface-500 break-words">
                       {achievement.achievementLevel
-                        ? ACHIEVEMENT_LEVEL_LABELS[achievement.achievementLevel]
-                        : 'Уровень не указан'}
+                        ? t(`achievementLevel.${achievement.achievementLevel}`)
+                        : t('wizard.review.levelEmpty')}
                       {achievement.result
-                        ? ` • ${ACHIEVEMENT_RESULT_LABELS[achievement.result]}`
+                        ? ` • ${t(`achievementResult.${achievement.result}`)}`
                         : ''}
                       {achievement.subjectArea ? ` • ${achievement.subjectArea}` : ''}
                     </p>
@@ -1266,63 +1207,60 @@ function ReviewStep({ application }: { application: Application }) {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-surface-400">Достижения не добавлены</p>
+            <p className="text-sm text-surface-400">{t('wizard.review.achievementsEmpty')}</p>
           )}
         </div>
       </div>
 
-      {/* Narrative */}
       <div className="mb-6">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">
-          Эссе и мотивация
-        </h3>
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">{t('wizard.review.narrative')}</h3>
         <div className="space-y-4 rounded-xl bg-surface-50 p-5 text-sm">
           <div>
-            <p className="mb-2 font-semibold text-surface-700">Эссе</p>
+            <p className="mb-2 font-semibold text-surface-700">{t('wizard.review.essay')}</p>
             <p className="text-surface-600">
               {application.essay?.trim() ? (
                 <span className="flex items-center gap-2 text-emerald-600 font-medium">
-                  <Check className="h-4 w-4" /> 
-                  Заполнено ({application.essay.trim().length} символов)
+                  <Check className="h-4 w-4" />
+                  {t('wizard.review.filled', { count: application.essay.trim().length })}
                 </span>
               ) : (
-                <span className="text-red-500">❌ Не добавлено</span>
+                <span className="text-red-500">{t('wizard.review.notFilled')}</span>
               )}
             </p>
           </div>
           <div>
-            <p className="mb-2 font-semibold text-surface-700">Мотивационное письмо</p>
+            <p className="mb-2 font-semibold text-surface-700">{t('wizard.review.motivation')}</p>
             <p className="text-surface-600">
               {application.motivationLetter?.trim() ? (
                 <span className="flex items-center gap-2 text-emerald-600 font-medium">
-                  <Check className="h-4 w-4" /> 
-                  Заполнено ({application.motivationLetter.trim().length} символов)
+                  <Check className="h-4 w-4" />
+                  {t('wizard.review.filled', { count: application.motivationLetter.trim().length })}
                 </span>
               ) : (
-                <span className="text-red-500">❌ Не добавлено</span>
+                <span className="text-red-500">{t('wizard.review.notFilled')}</span>
               )}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Preferences */}
       <div>
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">
-          Приоритеты
-        </h3>
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-surface-500">{t('wizard.review.preferences')}</h3>
         <div className="rounded-xl bg-surface-50 p-5">
           {application.preferences && application.preferences.length > 0 ? (
             <div className="space-y-2 text-sm">
               {application.preferences.filter(p => p).map((p) => (
                 <p key={p.priority} className="break-words">
                   <span className="font-semibold text-brand-600">#{p.priority}</span>{' '}
-                  Программа: {p.programId ? `${p.programId.slice(0, 8)}...` : '—'} • ВУЗ: {p.universityId ? `${p.universityId.slice(0, 8)}...` : '—'}
+                  {t('wizard.review.preferenceLine', {
+                    programId: p.programId ? `${p.programId.slice(0, 8)}...` : '—',
+                    universityId: p.universityId ? `${p.universityId.slice(0, 8)}...` : '—',
+                  })}
                 </p>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-red-500">Приоритеты не заполнены</p>
+            <p className="text-sm text-red-500">{t('wizard.review.preferencesEmpty')}</p>
           )}
         </div>
       </div>
@@ -1330,8 +1268,8 @@ function ReviewStep({ application }: { application: Application }) {
   );
 }
 
-// ==================== Submit Button  ====================
 function SubmitButton({ application }: { application: Application }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -1342,29 +1280,30 @@ function SubmitButton({ application }: { application: Application }) {
 
     const pd = application.personalData;
     if (!pd || !pd.firstName || !pd.lastName || !pd.birthDate || !pd.phone || !pd.city || !pd.address || !pd.regionOfResidence) {
-      errors.push('Раздел "Личные данные" заполнен не полностью.');
+      errors.push(t('wizard.submit.personalIncomplete'));
     }
 
     const ed = application.education;
     if (!ed || !ed.schoolName || !ed.gpa || !ed.entScore || !ed.entCertificateNum || !ed.entProfile) {
-      errors.push('Раздел "Образование" заполнен не полностью.');
+      errors.push(t('wizard.submit.educationIncomplete'));
     }
 
     if (!application.preferences || application.preferences.length === 0) {
-      errors.push('Укажите хотя бы один приоритет программы обучения.');
+      errors.push(t('wizard.submit.preferenceRequired'));
     }
 
     try {
       const { data: docs } = await documentsApi.getDocuments(application.id);
       const uploadedTypes = docs.map(d => d.type);
-      
+
       for (const requiredType of REQUIRED_DOC_TYPES) {
         if (!uploadedTypes.includes(requiredType as DocumentType)) {
-          errors.push(`Не загружен обязательный документ: ${DOCUMENT_TYPE_LABELS[requiredType as DocumentType] || requiredType}`);
+          const docName = i18n.t(`documentType.${requiredType}`, { defaultValue: requiredType });
+          errors.push(t('wizard.submit.missingDoc', { name: docName }));
         }
       }
     } catch {
-      errors.push('Не удалось проверить загруженные документы.');
+      errors.push(t('wizard.submit.docsCheckError'));
     }
 
     return errors;
@@ -1372,26 +1311,26 @@ function SubmitButton({ application }: { application: Application }) {
 
   const handleSubmit = async () => {
     setLoading(true);
-    
+
     const errors = await validateApplication();
-    
+
     if (errors.length > 0) {
       errors.forEach(err => toast.error(err, { duration: 5000 }));
       setLoading(false);
       return;
     }
 
-    if (!confirm('Вы уверены, что хотите отправить заявку? После отправки редактирование будет недоступно.')) {
+    if (!confirm(t('wizard.submit.confirm'))) {
       setLoading(false);
       return;
     }
 
     try {
       await applicationsApi.submitApplication(application.id);
-      toast.success('Заявка успешно отправлена!');
+      toast.success(t('wizard.submit.success'));
       navigate('/dashboard');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Ошибка отправки');
+      toast.error(err?.response?.data?.message || t('wizard.submit.error'));
     } finally {
       setLoading(false);
     }
@@ -1402,7 +1341,7 @@ function SubmitButton({ application }: { application: Application }) {
       {loading ? <Spinner /> : (
         <>
           <Send className="h-4 w-4" />
-          Отправить заявку
+          {t('wizard.submit.submit')}
         </>
       )}
     </button>
