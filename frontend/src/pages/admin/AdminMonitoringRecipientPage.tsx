@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { monitoringApi } from '@/api/monitoring';
 import { PageLoader, Spinner } from '@/components/ui';
 import type { AlertStatus, ComplianceStatus, MonitoringRecipient } from '@/types';
 import {
   ALERT_SEVERITY_COLORS,
-  ALERT_SEVERITY_LABELS,
   ALERT_STATUS_COLORS,
-  ALERT_STATUS_LABELS,
   COMPLIANCE_STATUS_COLORS,
-  COMPLIANCE_STATUS_LABELS,
   MONITORING_STATUS_COLORS,
-  MONITORING_STATUS_LABELS,
   formatDate,
   formatDateTime,
   formatNumber,
@@ -35,6 +32,7 @@ const emptyPeriodForm = {
 };
 
 export function AdminMonitoringRecipientPage() {
+  const { t } = useTranslation();
   const { applicationId } = useParams<{ applicationId: string }>();
   const [recipient, setRecipient] = useState<MonitoringRecipient | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,10 +42,7 @@ export function AdminMonitoringRecipientPage() {
   const [alertDrafts, setAlertDrafts] = useState<Record<string, AlertDraft>>({});
 
   useEffect(() => {
-    if (!applicationId) {
-      return;
-    }
-
+    if (!applicationId) return;
     void loadRecipient(applicationId);
   }, [applicationId]);
 
@@ -84,7 +79,7 @@ export function AdminMonitoringRecipientPage() {
         )
       );
     } catch {
-      toast.error('Не удалось загрузить карточку мониторинга');
+      toast.error(t('admin.recipient.loadError'));
     } finally {
       setLoading(false);
     }
@@ -92,9 +87,7 @@ export function AdminMonitoringRecipientPage() {
 
   const handlePeriodSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!applicationId) {
-      return;
-    }
+    if (!applicationId) return;
 
     setSavingPeriod(true);
     try {
@@ -107,11 +100,11 @@ export function AdminMonitoringRecipientPage() {
         complianceStatus: periodForm.complianceStatus,
         supportNote: periodForm.supportNote.trim() || undefined,
       });
-      toast.success('Академический период сохранён');
+      toast.success(t('admin.recipient.periodSaved'));
       setPeriodForm(emptyPeriodForm);
       await loadRecipient(applicationId);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось сохранить период');
+      toast.error(err?.response?.data?.message || t('admin.recipient.periodError'));
     } finally {
       setSavingPeriod(false);
     }
@@ -128,14 +121,10 @@ export function AdminMonitoringRecipientPage() {
   };
 
   const handleAlertSave = async (alertId: string) => {
-    if (!applicationId) {
-      return;
-    }
+    if (!applicationId) return;
 
     const draft = alertDrafts[alertId];
-    if (!draft) {
-      return;
-    }
+    if (!draft) return;
 
     setUpdatingAlertId(alertId);
     try {
@@ -143,24 +132,22 @@ export function AdminMonitoringRecipientPage() {
         status: draft.status,
         actionNote: draft.actionNote.trim() || undefined,
       });
-      toast.success('Статус алерта обновлён');
+      toast.success(t('admin.recipient.alertUpdated'));
       await loadRecipient(applicationId);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось обновить алерт');
+      toast.error(err?.response?.data?.message || t('admin.recipient.alertError'));
     } finally {
       setUpdatingAlertId(null);
     }
   };
 
-  if (loading || !recipient) {
-    return <PageLoader />;
-  }
+  if (loading || !recipient) return <PageLoader />;
 
   return (
     <div>
       <Link to="/admin/monitoring" className="btn-ghost mb-6 inline-flex text-surface-500">
         <ArrowLeft className="h-4 w-4" />
-        Назад к мониторингу
+        {t('admin.recipient.back')}
       </Link>
 
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -170,33 +157,33 @@ export function AdminMonitoringRecipientPage() {
             {recipient.userEmail} • {recipient.institutionName} • {recipient.specialization}
           </p>
           <p className="mt-1 text-sm text-surface-500">
-            Период гранта: {recipient.grantPeriodLabel}
-            {recipient.grantStartDate ? ` • c ${formatDate(recipient.grantStartDate)}` : ''}
-            {recipient.grantEndDate ? ` по ${formatDate(recipient.grantEndDate)}` : ''}
+            {t('admin.recipient.grantPeriod', { label: recipient.grantPeriodLabel })}
+            {recipient.grantStartDate ? t('admin.recipient.grantPeriodFrom', { date: formatDate(recipient.grantStartDate) }) : ''}
+            {recipient.grantEndDate ? t('admin.recipient.grantPeriodTo', { date: formatDate(recipient.grantEndDate) }) : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${MONITORING_STATUS_COLORS[recipient.status]}`}>
-            {MONITORING_STATUS_LABELS[recipient.status]}
+            {t(`monitoring.${recipient.status}`)}
           </span>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${COMPLIANCE_STATUS_COLORS[recipient.currentComplianceStatus]}`}>
-            {COMPLIANCE_STATUS_LABELS[recipient.currentComplianceStatus]}
+            {t(`compliance.${recipient.currentComplianceStatus}`)}
           </span>
         </div>
       </div>
 
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-surface-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-surface-500">Минимальный GPA</p>
+          <p className="text-sm text-surface-500">{t('admin.recipient.minGpa')}</p>
           <p className="mt-2 text-3xl font-semibold text-surface-900">{formatNumber(recipient.minimumGpa)}</p>
         </div>
         <div className="rounded-2xl border border-surface-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-surface-500">Последний GPA</p>
+          <p className="text-sm text-surface-500">{t('admin.recipient.lastGpa')}</p>
           <p className="mt-2 text-3xl font-semibold text-surface-900">{formatNumber(recipient.latestRecordedGpa)}</p>
-          <p className="mt-1 text-xs text-surface-400">{recipient.latestPeriodLabel || 'Пока без периода'}</p>
+          <p className="mt-1 text-xs text-surface-400">{recipient.latestPeriodLabel || t('admin.recipient.lastGpaEmpty')}</p>
         </div>
         <div className="rounded-2xl border border-surface-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-surface-500">Открытые алерты</p>
+          <p className="text-sm text-surface-500">{t('admin.recipient.openAlerts')}</p>
           <p className="mt-2 text-3xl font-semibold text-surface-900">
             {recipient.alerts.filter((alert) => alert.status === 'OPEN').length}
           </p>
@@ -206,7 +193,7 @@ export function AdminMonitoringRecipientPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Academic periods</h3>
+            <h3 className="mb-4 font-display text-xl text-surface-800">{t('admin.recipient.academicPeriods')}</h3>
             {sortedPeriods.length > 0 ? (
               <div className="space-y-3">
                 {sortedPeriods.map((period) => (
@@ -214,16 +201,16 @@ export function AdminMonitoringRecipientPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-surface-800">{period.periodLabel}</p>
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${COMPLIANCE_STATUS_COLORS[period.complianceStatus || 'ON_TRACK']}`}>
-                        {COMPLIANCE_STATUS_LABELS[period.complianceStatus || 'ON_TRACK']}
+                        {t(`compliance.${period.complianceStatus || 'ON_TRACK'}`)}
                       </span>
                     </div>
                     <div className="mt-2 grid gap-2 text-sm text-surface-600 sm:grid-cols-2">
                       <p>Код периода: <span className="font-mono">{period.periodCode}</span></p>
                       <p>GPA: <span className="font-semibold">{formatNumber(period.gpa)}</span></p>
-                      <p>Кредиты: {period.creditsCompleted ?? '—'}</p>
-                      <p>Посещаемость: {formatNumber(period.attendanceRate)}%</p>
-                      <p>Сообщил: {period.reportedBy || '—'}</p>
-                      <p>Дата: {formatDateTime(period.reportedAt || null)}</p>
+                      <p>{t('admin.recipient.creditsPlaceholder')}: {period.creditsCompleted ?? '—'}</p>
+                      <p>{t('admin.recipient.attendancePlaceholder')}: {formatNumber(period.attendanceRate)}%</p>
+                      <p>{period.reportedBy || '—'}</p>
+                      <p>{formatDateTime(period.reportedAt || null)}</p>
                     </div>
                     {period.supportNote && (
                       <p className="mt-3 whitespace-pre-wrap text-sm text-surface-600">{period.supportNote}</p>
@@ -232,12 +219,12 @@ export function AdminMonitoringRecipientPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-surface-400">Academic periods пока не добавлены</p>
+              <p className="text-sm text-surface-400">{t('admin.recipient.noPeriods')}</p>
             )}
           </div>
 
           <div className="card">
-            <h3 className="mb-4 font-display text-xl text-surface-800">Monitoring alerts</h3>
+            <h3 className="mb-4 font-display text-xl text-surface-800">{t('admin.recipient.alerts')}</h3>
             {sortedAlerts.length > 0 ? (
               <div className="space-y-4">
                 {sortedAlerts.map((alert) => {
@@ -250,17 +237,20 @@ export function AdminMonitoringRecipientPage() {
                     <div key={alert.id} className="rounded-xl border border-surface-200 bg-surface-50 p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ALERT_SEVERITY_COLORS[alert.severity]}`}>
-                          {ALERT_SEVERITY_LABELS[alert.severity]}
+                          {t(`alertSeverity.${alert.severity}`)}
                         </span>
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ALERT_STATUS_COLORS[alert.status]}`}>
-                          {ALERT_STATUS_LABELS[alert.status]}
+                          {t(`alertStatus.${alert.status}`)}
                         </span>
                       </div>
                       <p className="mt-3 font-semibold text-surface-800">{alert.title}</p>
                       <p className="mt-1 text-sm text-surface-600">{alert.message}</p>
                       <p className="mt-2 text-xs text-surface-500">
-                        Threshold: {formatNumber(alert.thresholdValue)} • Observed: {formatNumber(alert.observedValue)} • Triggered:{' '}
-                        {formatDateTime(alert.triggeredAt)}
+                        {t('admin.recipient.threshold', {
+                          threshold: formatNumber(alert.thresholdValue),
+                          observed: formatNumber(alert.observedValue),
+                          date: formatDateTime(alert.triggeredAt),
+                        })}
                       </p>
 
                       <div className="mt-4 grid gap-3 md:grid-cols-[180px_minmax(0,1fr)_auto]">
@@ -273,9 +263,9 @@ export function AdminMonitoringRecipientPage() {
                           }
                           className="input-field"
                         >
-                          <option value="OPEN">Открыт</option>
-                          <option value="ACKNOWLEDGED">В работе</option>
-                          <option value="RESOLVED">Закрыт</option>
+                          <option value="OPEN">{t('alertStatus.OPEN')}</option>
+                          <option value="ACKNOWLEDGED">{t('alertStatus.ACKNOWLEDGED')}</option>
+                          <option value="RESOLVED">{t('alertStatus.RESOLVED')}</option>
                         </select>
                         <textarea
                           value={draft.actionNote}
@@ -285,14 +275,14 @@ export function AdminMonitoringRecipientPage() {
                             })
                           }
                           className="input-field min-h-[92px] resize-y"
-                          placeholder="Комментарий к обработке алерта"
+                          placeholder={t('admin.recipient.alertNotePlaceholder')}
                         />
                         <button
                           onClick={() => void handleAlertSave(alert.id)}
                           disabled={updatingAlertId === alert.id}
                           className="btn-primary h-fit"
                         >
-                          {updatingAlertId === alert.id ? <Spinner /> : 'Сохранить'}
+                          {updatingAlertId === alert.id ? <Spinner /> : t('admin.recipient.save')}
                         </button>
                       </div>
                     </div>
@@ -300,13 +290,13 @@ export function AdminMonitoringRecipientPage() {
                 })}
               </div>
             ) : (
-              <p className="text-sm text-surface-400">Алертов пока нет</p>
+              <p className="text-sm text-surface-400">{t('admin.recipient.noAlerts')}</p>
             )}
           </div>
         </div>
 
         <div className="card">
-          <h3 className="mb-4 font-display text-xl text-surface-800">Добавить academic period</h3>
+          <h3 className="mb-4 font-display text-xl text-surface-800">{t('admin.recipient.addPeriod')}</h3>
           <form onSubmit={handlePeriodSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <input
@@ -314,7 +304,7 @@ export function AdminMonitoringRecipientPage() {
                 value={periodForm.periodCode}
                 onChange={(e) => setPeriodForm((prev) => ({ ...prev, periodCode: e.target.value }))}
                 className="input-field"
-                placeholder="Код периода, например 2025-FALL"
+                placeholder={t('admin.recipient.codePlaceholder')}
                 required
               />
               <input
@@ -322,7 +312,7 @@ export function AdminMonitoringRecipientPage() {
                 value={periodForm.periodLabel}
                 onChange={(e) => setPeriodForm((prev) => ({ ...prev, periodLabel: e.target.value }))}
                 className="input-field"
-                placeholder="Осень 2025"
+                placeholder={t('admin.recipient.labelPlaceholder')}
                 required
               />
               <input
@@ -333,7 +323,7 @@ export function AdminMonitoringRecipientPage() {
                 value={periodForm.gpa}
                 onChange={(e) => setPeriodForm((prev) => ({ ...prev, gpa: e.target.value }))}
                 className="input-field"
-                placeholder="GPA"
+                placeholder={t('admin.recipient.gpaPlaceholder')}
               />
               <input
                 type="number"
@@ -342,7 +332,7 @@ export function AdminMonitoringRecipientPage() {
                 value={periodForm.creditsCompleted}
                 onChange={(e) => setPeriodForm((prev) => ({ ...prev, creditsCompleted: e.target.value }))}
                 className="input-field"
-                placeholder="Кредиты"
+                placeholder={t('admin.recipient.creditsPlaceholder')}
               />
               <input
                 type="number"
@@ -352,7 +342,7 @@ export function AdminMonitoringRecipientPage() {
                 value={periodForm.attendanceRate}
                 onChange={(e) => setPeriodForm((prev) => ({ ...prev, attendanceRate: e.target.value }))}
                 className="input-field"
-                placeholder="Посещаемость %"
+                placeholder={t('admin.recipient.attendancePlaceholder')}
               />
               <select
                 value={periodForm.complianceStatus}
@@ -364,9 +354,9 @@ export function AdminMonitoringRecipientPage() {
                 }
                 className="input-field"
               >
-                <option value="ON_TRACK">В норме</option>
-                <option value="WARNING">Есть риски</option>
-                <option value="NON_COMPLIANT">Не соответствует</option>
+                <option value="ON_TRACK">{t('compliance.ON_TRACK')}</option>
+                <option value="WARNING">{t('compliance.WARNING')}</option>
+                <option value="NON_COMPLIANT">{t('compliance.NON_COMPLIANT')}</option>
               </select>
             </div>
 
@@ -374,14 +364,14 @@ export function AdminMonitoringRecipientPage() {
               value={periodForm.supportNote}
               onChange={(e) => setPeriodForm((prev) => ({ ...prev, supportNote: e.target.value }))}
               className="input-field min-h-[120px] resize-y"
-              placeholder="Комментарий по периоду, поддержка, риски, follow-up"
+              placeholder={t('admin.recipient.supportPlaceholder')}
             />
 
             <button type="submit" disabled={savingPeriod} className="btn-primary w-full">
               {savingPeriod ? <Spinner /> : (
                 <>
                   <Save className="h-4 w-4" />
-                  Сохранить период
+                  {t('admin.recipient.savePeriod')}
                 </>
               )}
             </button>

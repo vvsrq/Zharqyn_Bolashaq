@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
 import { Spinner } from '@/components/ui';
 import { GraduationCap, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function RegisterPage() {
+  const { t } = useTranslation();
   const { register } = useAuth();
   const [form, setForm] = useState({
     email: '',
@@ -16,15 +18,15 @@ export function RegisterPage() {
     patronymic: '',
     iin: '',
   });
-  
+
   const [errors, setErrors] = useState<{ iin?: boolean; confirmPassword?: boolean }>({});
-  
+
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const updateField = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    
+
     if (field === 'iin') {
       setErrors((prev) => ({ ...prev, iin: false }));
     }
@@ -35,19 +37,19 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrors({}); 
+    setErrors({});
 
     let hasError = false;
     const newErrors: { iin?: boolean; confirmPassword?: boolean } = {};
 
     if (form.password !== form.confirmPassword) {
-      toast.error('Пароли не совпадают');
+      toast.error(t('auth.register.passwordsMismatch'));
       newErrors.confirmPassword = true;
       hasError = true;
     }
-    
+
     if (form.iin.length !== 12) {
-      toast.error('ИИН должен содержать 12 цифр');
+      toast.error(t('auth.register.iinInvalid'));
       newErrors.iin = true;
       hasError = true;
     }
@@ -68,7 +70,7 @@ export function RegisterPage() {
         iin: form.iin,
       });
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Ошибка регистрации');
+      toast.error(err?.response?.data?.message || t('auth.register.error'));
     } finally {
       setLoading(false);
     }
@@ -81,15 +83,15 @@ export function RegisterPage() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-lg shadow-brand-500/25">
             <GraduationCap className="h-7 w-7 text-white" />
           </div>
-          <h1 className="font-display text-3xl text-surface-900">Регистрация</h1>
-          <p className="mt-2 text-surface-500">Создайте аккаунт для подачи заявки</p>
+          <h1 className="font-display text-3xl text-surface-900">{t('auth.register.title')}</h1>
+          <p className="mt-2 text-surface-500">{t('auth.register.subtitle')}</p>
         </div>
 
         <div className="rounded-2xl border border-surface-200 bg-white p-8 shadow-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-surface-700">Имя *</label>
+                <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.firstName')} *</label>
                 <input
                   type="text"
                   value={form.firstName}
@@ -100,7 +102,7 @@ export function RegisterPage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-surface-700">Фамилия *</label>
+                <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.lastName')} *</label>
                 <input
                   type="text"
                   value={form.lastName}
@@ -113,18 +115,18 @@ export function RegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-surface-700">Отчество</label>
+              <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.patronymic')}</label>
               <input
                 type="text"
                 value={form.patronymic}
                 onChange={(e) => updateField('patronymic', e.target.value)}
                 className="input-field"
-                placeholder="Необязательно"
+                placeholder={t('auth.register.patronymicPlaceholder')}
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-surface-700">ИИН *</label>
+              <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.iin')} *</label>
               <input
                 type="text"
                 value={form.iin}
@@ -137,12 +139,12 @@ export function RegisterPage() {
                 required
               />
               <p className={`mt-1 text-xs ${errors.iin ? 'text-red-500' : 'text-surface-400'}`}>
-                {form.iin.length}/12 цифр
+                {t('auth.register.iinHint', { count: form.iin.length })}
               </p>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-surface-700">Email *</label>
+              <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.email')} *</label>
               <input
                 type="email"
                 value={form.email}
@@ -154,14 +156,14 @@ export function RegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-surface-700">Пароль *</label>
+              <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.password')} *</label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={form.password}
                   onChange={(e) => updateField('password', e.target.value)}
                   className="input-field pr-12"
-                  placeholder="Минимум 8 символов"
+                  placeholder={t('auth.register.passwordHint')}
                   minLength={8}
                   required
                 />
@@ -176,7 +178,7 @@ export function RegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-surface-700">Подтвердите пароль *</label>
+              <label className="mb-1.5 block text-sm font-medium text-surface-700">{t('auth.register.confirmPassword')} *</label>
               <input
                 type="password"
                 value={form.confirmPassword}
@@ -184,20 +186,20 @@ export function RegisterPage() {
                 className={`input-field transition-colors ${
                   errors.confirmPassword ? '!border-red-500 !ring-1 !ring-red-500' : ''
                 }`}
-                placeholder="Повторите пароль"
+                placeholder={t('auth.register.confirmPasswordPlaceholder')}
                 required
               />
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary w-full py-3.5">
-              {loading ? <Spinner /> : 'Зарегистрироваться'}
+              {loading ? <Spinner /> : t('auth.register.submit')}
             </button>
           </form>
 
           <div className="mt-6 text-center text-sm text-surface-500">
-            Уже есть аккаунт?{' '}
+            {t('auth.register.haveAccount')}{' '}
             <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
-              Войти
+              {t('auth.register.signIn')}
             </Link>
           </div>
         </div>

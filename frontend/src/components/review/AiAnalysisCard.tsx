@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { AiAnalysisDetail } from '@/types';
 import { AlertTriangle, BrainCircuit, CheckCircle2, RefreshCw, Sparkles, Target } from 'lucide-react';
 import { AI_TIER_COLORS, cn } from '@/utils/helpers';
@@ -10,6 +11,7 @@ interface AiAnalysisCardProps {
 }
 
 export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refreshing = false }: AiAnalysisCardProps) {
+  const { t } = useTranslation();
   const analysisData = aiAnalysis?.analysisData;
   const isReady = aiAnalysis?.status === 'SUCCESS' && analysisData;
   const hasSnapshot = Boolean(aiAnalysis);
@@ -17,7 +19,7 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
   const scrollToAnchor = (flag: string) => {
     const lower = flag.toLowerCase();
     let targetId = 'data-documents';
-    
+
     if (lower.includes('social') || lower.includes('status')) targetId = 'data-personal';
     else if (lower.includes('gpa') || lower.includes('ent') || lower.includes('education')) targetId = 'data-education';
     else if (lower.includes('achievement') || lower.includes('olympiad')) targetId = 'data-achievements';
@@ -38,14 +40,14 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
           <BrainCircuit className="h-5 w-5 text-white" />
         </div>
         <div className="flex-1">
-          <h3 className="font-display text-lg text-surface-900">AI Assistant</h3>
-          <p className="text-xs text-surface-500">Advisory Score (Не является решением)</p>
+          <h3 className="font-display text-lg text-surface-900">{t('reviewer.aiCard.title')}</h3>
+          <p className="text-xs text-surface-500">{t('reviewer.aiCard.advisory')}</p>
         </div>
         {onRefresh && hasSnapshot && (
           <button
             onClick={onRefresh}
             disabled={refreshing}
-            title="Запросить свежий AI-анализ"
+            title={t('reviewer.aiCard.refreshTooltip')}
             className="rounded-lg border border-surface-200 bg-white p-2 text-surface-500 transition-colors hover:border-brand-300 hover:text-brand-600 disabled:opacity-50"
           >
             <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
@@ -56,7 +58,7 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
       {!hasSnapshot && (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-brand-200 bg-brand-50/40 p-5 text-center">
           <Sparkles className="h-8 w-8 text-brand-400" />
-          <p className="text-sm text-surface-600">AI-анализ ещё не загружен.</p>
+          <p className="text-sm text-surface-600">{t('reviewer.aiCard.notLoaded')}</p>
           {onRefresh && (
             <button
               onClick={onRefresh}
@@ -66,12 +68,12 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
               {refreshing ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
-                  Запрашиваю...
+                  {t('reviewer.aiCard.loading')}
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  Загрузить AI-анализ
+                  {t('reviewer.aiCard.load')}
                 </>
               )}
             </button>
@@ -82,29 +84,28 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
       {hasSnapshot && !isReady && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-900">
           {aiAnalysis?.status === 'PROCESSING' && (
-            <p>AI ещё обрабатывает заявку. Попробуйте обновить через минуту.</p>
+            <p>{t('reviewer.aiCard.processing')}</p>
           )}
           {aiAnalysis?.status === 'FAILED' && (
-            <p>AI не смог проанализировать заявку (возможно, исчерпана квота модели). Нажмите «Обновить», когда квота восстановится.</p>
+            <p>{t('reviewer.aiCard.failed')}</p>
           )}
           {aiAnalysis?.status === 'UNAVAILABLE' && (
-            <p>{aiAnalysis?.errorMessage || 'AI-сервис временно недоступен. Попробуйте обновить позже.'}</p>
+            <p>{aiAnalysis?.errorMessage || t('reviewer.aiCard.unavailable')}</p>
           )}
           {!['PROCESSING', 'FAILED', 'UNAVAILABLE'].includes(aiAnalysis?.status ?? '') && (
-            <p>{aiAnalysis?.errorMessage || `Статус AI-анализа: ${aiAnalysis?.status}`}</p>
+            <p>{aiAnalysis?.errorMessage || t('reviewer.aiCard.statusFallback', { status: aiAnalysis?.status })}</p>
           )}
         </div>
       )}
 
       {isReady && analysisData && (
         <div className="space-y-5">
-          {/* Main Score Area */}
           <div className="flex items-center justify-between rounded-xl bg-surface-50 p-4">
             <div>
-              <p className="text-sm font-semibold text-surface-700">Итоговая оценка ИИ</p>
+              <p className="text-sm font-semibold text-surface-700">{t('reviewer.aiCard.finalScore')}</p>
               <div className="mt-1 flex items-center gap-2">
                 <span className="font-display text-3xl text-brand-600">{analysisData.score || 0}</span>
-                <span className="text-sm text-surface-400">/ 100</span>
+                <span className="text-sm text-surface-400">{t('reviewer.aiCard.of100')}</span>
               </div>
             </div>
             {analysisData.tier && (
@@ -114,9 +115,8 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
             )}
           </div>
 
-          {/* Sub Scores Details */}
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-surface-500">Критерии</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-surface-500">{t('reviewer.aiCard.criteria')}</p>
             {analysisData.perCriterionScores && Object.entries(analysisData.perCriterionScores).map(([criterion, score]) => (
               <details key={criterion} className="group rounded-lg border border-surface-200 bg-white[&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer items-center justify-between p-3 text-sm font-medium transition-colors hover:bg-surface-50">
@@ -134,11 +134,10 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
             ))}
           </div>
 
-          {/* Missing Flags (Clickable) */}
           {analysisData.missingInformationFlags?.length > 0 && (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4">
               <p className="mb-2 text-sm font-semibold text-red-900 flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4" /> Missing Data
+                <AlertTriangle className="h-4 w-4" /> {t('reviewer.aiCard.missingData')}
               </p>
               <ul className="space-y-1.5 text-xs text-red-800">
                 {analysisData.missingInformationFlags.map((flag, idx) => (
@@ -152,11 +151,10 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
             </div>
           )}
 
-          {/* Warnings */}
           {analysisData.consistencyWarnings?.length > 0 && (
             <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
               <p className="mb-2 text-sm font-semibold text-orange-900 flex items-center gap-2">
-                <Target className="h-4 w-4" /> Внимание: Нестыковки
+                <Target className="h-4 w-4" /> {t('reviewer.aiCard.warnings')}
               </p>
               <ul className="space-y-1.5 text-xs text-orange-800">
                 {analysisData.consistencyWarnings.map((warn, idx) => (
@@ -165,7 +163,7 @@ export function AiAnalysisCard({ aiAnalysis, compact = false, onRefresh, refresh
               </ul>
             </div>
           )}
-          
+
           <div className="rounded-xl border border-brand-100 bg-brand-50/50 p-3 text-xs text-brand-800/80">
             <CheckCircle2 className="mb-1 h-4 w-4 inline" /> {analysisData.reviewerSupportNotes}
           </div>

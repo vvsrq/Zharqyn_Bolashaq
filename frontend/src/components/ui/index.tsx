@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/utils/helpers';
 
 // ==================== Spinner ====================
@@ -18,24 +19,26 @@ export function Spinner({ className }: { className?: string }) {
 
 // ==================== PageLoader ====================
 export function PageLoader() {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <Spinner className="h-10 w-10 text-brand-600" />
-        <p className="text-sm text-surface-500">Загрузка...</p>
+        <p className="text-sm text-surface-500">{t('common.loading')}</p>
       </div>
     </div>
   );
 }
 
 // ==================== StatusBadge ====================
-import { STATUS_LABELS, STATUS_COLORS } from '@/utils/helpers';
+import { STATUS_COLORS } from '@/utils/helpers';
 import type { ApplicationStatus } from '@/types';
 
 export function StatusBadge({ status }: { status: ApplicationStatus }) {
+  const { t } = useTranslation();
   return (
     <span className={cn('badge', STATUS_COLORS[status])}>
-      {STATUS_LABELS[status]}
+      {t(`status.${status}`)}
     </span>
   );
 }

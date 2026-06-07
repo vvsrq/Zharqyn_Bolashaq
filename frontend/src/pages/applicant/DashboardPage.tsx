@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/authStore';
 import { applicationsApi } from '@/api/applications';
 import { StatusBadge, PageLoader, EmptyState } from '@/components/ui';
@@ -9,6 +10,7 @@ import { formatDate } from '@/utils/helpers';
 import toast from 'react-hot-toast';
 
 export function DashboardPage() {
+  const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const [applications, setApplications] = useState<ApplicationListItem[]>([]);
@@ -23,7 +25,7 @@ export function DashboardPage() {
       const { data } = await applicationsApi.getMyApplications();
       setApplications(data);
     } catch {
-      toast.error('Не удалось загрузить заявки');
+      toast.error(t('applicant.dashboard.loadError'));
     } finally {
       setLoading(false);
     }
@@ -34,7 +36,7 @@ export function DashboardPage() {
       const { data } = await applicationsApi.createDraft();
       navigate(`/application/${data.id}/edit`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не удалось создать заявку');
+      toast.error(err?.response?.data?.message || t('applicant.dashboard.createError'));
     }
   };
 
@@ -45,32 +47,28 @@ export function DashboardPage() {
 
   return (
     <div>
-      {/* Welcome */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-3xl text-surface-900">
-            Добро пожаловать, {user?.firstName || 'Пользователь'}!
+            {t('applicant.dashboard.welcome', { name: user?.firstName || t('applicant.dashboard.fallbackName') })}
           </h1>
-          <p className="mt-1 text-surface-500">
-            Управляйте вашими заявками на образовательные гранты
-          </p>
+          <p className="mt-1 text-surface-500">{t('applicant.dashboard.subtitle')}</p>
         </div>
         <button onClick={handleCreateDraft} className="btn-primary">
           <Plus className="h-5 w-5" />
-          Новая заявка
+          {t('applicant.dashboard.newApplication')}
         </button>
       </div>
 
-      {/* Applications list */}
       {applications.length === 0 ? (
         <EmptyState
           icon={<FileText className="h-12 w-12" />}
-          title="У вас пока нет заявок"
-          description="Создайте первую заявку на образовательный грант"
+          title={t('applicant.dashboard.emptyTitle')}
+          description={t('applicant.dashboard.emptyDesc')}
           action={
             <button onClick={handleCreateDraft} className="btn-primary">
               <Plus className="h-5 w-5" />
-              Создать заявку
+              {t('applicant.dashboard.createApplication')}
             </button>
           }
         />
@@ -88,7 +86,7 @@ export function DashboardPage() {
                 </div>
                 <div>
                   <p className="font-medium text-surface-800">
-                    Заявка #{app.id.slice(0, 8)}
+                    {t('applicant.dashboard.applicationLabel', { id: app.id.slice(0, 8) })}
                   </p>
                   <div className="mt-1 flex items-center gap-3 text-xs text-surface-500">
                     <span className="flex items-center gap-1">
@@ -96,7 +94,7 @@ export function DashboardPage() {
                       {formatDate(app.createdAt)}
                     </span>
                     {app.currentStep && (
-                      <span>Шаг: {app.currentStep}</span>
+                      <span>{t('applicant.dashboard.stepLabel', { step: app.currentStep })}</span>
                     )}
                   </div>
                 </div>

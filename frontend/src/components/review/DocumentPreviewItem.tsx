@@ -1,4 +1,5 @@
-import { DOCUMENT_VERIFICATION_COLORS, DOCUMENT_VERIFICATION_LABELS } from '@/utils/helpers';
+import { useTranslation } from 'react-i18next';
+import { DOCUMENT_VERIFICATION_COLORS } from '@/utils/helpers';
 import type { ReviewWorkspace } from '@/types';
 import { Download } from 'lucide-react';
 
@@ -15,8 +16,10 @@ export function DocumentPreviewItem({
   onApprove,
   onReject,
 }: DocumentPreviewItemProps) {
+  const { t } = useTranslation();
+
   const handleReject = () => {
-    const comment = prompt('Причина отклонения документа?');
+    const comment = prompt(t('reviewer.doc.rejectReason'));
     if (comment) {
       onReject(doc.id, comment);
     }
@@ -33,7 +36,7 @@ export function DocumentPreviewItem({
         }
       );
       if (!response.ok) throw new Error('Download failed');
-      
+
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -52,7 +55,7 @@ export function DocumentPreviewItem({
     <div className="card border-brand-100">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <p className="font-medium text-sm">{doc.type}</p>
+          <p className="font-medium text-sm">{t(`documentType.${doc.type}`, { defaultValue: doc.type })}</p>
           <p className="text-xs text-surface-500 mt-1">{doc.fileName}</p>
         </div>
         <button
@@ -60,7 +63,7 @@ export function DocumentPreviewItem({
           className="flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700 px-3 py-2 rounded-lg hover:bg-brand-50 transition-colors"
         >
           <Download className="h-3.5 w-3.5" />
-          Скачать
+          {t('reviewer.doc.download')}
         </button>
       </div>
 
@@ -69,21 +72,21 @@ export function DocumentPreviewItem({
           onClick={() => onApprove(doc.id)}
           className="btn-primary py-2 px-3 text-xs flex-1 bg-emerald-600 hover:bg-emerald-700"
         >
-          Одобрить
+          {t('reviewer.doc.approve')}
         </button>
         <button
           onClick={handleReject}
           className="btn-danger py-2 px-3 text-xs flex-1"
         >
-          Отклонить
+          {t('reviewer.doc.reject')}
         </button>
       </div>
       <p className="text-xs text-center mt-3 font-medium">
-        Статус:{' '}
+        {t('reviewer.doc.statusLabel')}{' '}
         <span
           className={DOCUMENT_VERIFICATION_COLORS[doc.verificationStatus || 'PENDING']}
         >
-          {DOCUMENT_VERIFICATION_LABELS[doc.verificationStatus || 'PENDING']}
+          {t(`documentVerification.${doc.verificationStatus || 'PENDING'}`)}
         </span>
       </p>
     </div>

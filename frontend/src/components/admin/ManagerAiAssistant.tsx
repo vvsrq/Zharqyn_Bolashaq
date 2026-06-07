@@ -1,6 +1,6 @@
-// src/components/admin/ManagerAiAssistant.tsx
 import { useState, useEffect, useRef, useCallback, FormEvent, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Bot,
   X,
@@ -32,13 +32,6 @@ const CONFIDENCE_BADGE: Record<AiConfidence, string> = {
   LOW: 'bg-red-100 text-red-800 border-red-200',
 };
 
-const SUGGESTIONS = [
-  'Топ-5 заявок по ЕНТ',
-  '10 худших по GPA',
-  'Сколько заявок в каждом статусе',
-  'Средний AI score по регионам',
-];
-
 function relativeDate(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
@@ -53,8 +46,15 @@ function relativeDate(iso: string): string {
 }
 
 export function ManagerAiAssistant() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const SUGGESTIONS = [
+    t('admin.aiAssistant.suggestion1'),
+    t('admin.aiAssistant.suggestion2'),
+    t('admin.aiAssistant.suggestion3'),
+    t('admin.aiAssistant.suggestion4'),
+  ];
   const [query, setQuery] = useState('');
   const [sending, setSending] = useState(false);
   const [chats, setChats] = useState<ChatSummary[]>([]);
@@ -129,7 +129,7 @@ export function ManagerAiAssistant() {
   const removeChat = useCallback(
     async (chatId: string, e: React.MouseEvent) => {
       e.stopPropagation();
-      if (!confirm('Удалить этот чат?')) return;
+      if (!confirm(t('admin.aiAssistant.confirmDelete'))) return;
       try {
         await adminApi.deleteChat(chatId);
         setChats((prev) => prev.filter((c) => c.id !== chatId));
@@ -174,7 +174,7 @@ export function ManagerAiAssistant() {
           {
             id: `err-${Date.now()}`,
             role: 'assistant',
-            content: 'Не удалось получить ответ. Попробуйте ещё раз.',
+            content: t('admin.aiAssistant.errorMessage'),
             confidence: 'LOW',
             created_at: new Date().toISOString(),
           },
@@ -210,11 +210,11 @@ export function ManagerAiAssistant() {
         <div className="flex items-center justify-between border-b border-surface-200 bg-surface-50 px-4 py-2.5">
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-brand-600" />
-            <span className="text-sm font-semibold text-surface-900">AI-помощник менеджера</span>
+            <span className="text-sm font-semibold text-surface-900">{t('admin.aiAssistant.header')}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden text-xs text-surface-400 sm:inline">
-              <kbd className="rounded border bg-white px-1 font-mono">Esc</kbd> чтобы закрыть
+              <kbd className="rounded border bg-white px-1 font-mono">Esc</kbd> {t('admin.aiAssistant.esc')}
             </span>
             <button
               onClick={() => setIsOpen(false)}
@@ -233,7 +233,7 @@ export function ManagerAiAssistant() {
               className="m-2 flex items-center justify-center gap-2 rounded-lg border border-dashed border-brand-300 bg-white px-3 py-2 text-sm font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-50"
             >
               <Plus className="h-4 w-4" />
-              Новый чат
+              {t('admin.aiAssistant.newChat')}
             </button>
             <div className="flex-1 overflow-y-auto px-2 pb-2">
               {chatsLoading ? (
@@ -242,7 +242,7 @@ export function ManagerAiAssistant() {
                 </div>
               ) : chats.length === 0 ? (
                 <p className="px-2 py-4 text-center text-xs text-surface-400">
-                  История чатов появится здесь
+                  {t('admin.aiAssistant.noChats')}
                 </p>
               ) : (
                 <ul className="space-y-1">
@@ -287,7 +287,7 @@ export function ManagerAiAssistant() {
                   <Spinner className="h-6 w-6 text-brand-500" />
                 </div>
               ) : activeMessages.length === 0 ? (
-                <EmptyState onPick={(text) => setQuery(text)} />
+                <EmptyState onPick={(text) => setQuery(text)} suggestions={SUGGESTIONS} title={t('admin.aiAssistant.emptyTitle')} />
               ) : (
                 <ul className="space-y-5">
                   {activeMessages.map((m) => (
@@ -302,7 +302,7 @@ export function ManagerAiAssistant() {
                     <li>
                       <div className="flex items-center gap-3 text-sm text-surface-500">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Думаю...
+                        {t('admin.aiAssistant.thinking')}
                       </div>
                     </li>
                   )}
@@ -322,7 +322,7 @@ export function ManagerAiAssistant() {
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleInputKey}
                   rows={1}
-                  placeholder="Спросите что-нибудь по заявкам... (Enter — отправить, Shift+Enter — новая строка)"
+                  placeholder={t('admin.aiAssistant.placeholder')}
                   className="min-h-[42px] max-h-32 flex-1 resize-none rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm text-surface-900 placeholder:text-surface-400 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100"
                 />
                 <button
@@ -330,7 +330,7 @@ export function ManagerAiAssistant() {
                   disabled={sending || !query.trim()}
                   className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {sending ? <Spinner className="h-4 w-4" /> : 'Отправить'}
+                  {sending ? <Spinner className="h-4 w-4" /> : t('admin.aiAssistant.send')}
                 </button>
               </div>
             </form>
@@ -357,15 +357,13 @@ function aiResponseToMessage(r: AiAssistResponse): ChatMessage {
   };
 }
 
-function EmptyState({ onPick }: { onPick: (text: string) => void }) {
+function EmptyState({ onPick, suggestions, title }: { onPick: (text: string) => void; suggestions: string[]; title: string }) {
   return (
     <div className="flex h-full flex-col items-center justify-center py-12 text-center">
       <Sparkles className="mb-3 h-10 w-10 text-brand-300" />
-      <p className="text-sm font-medium text-surface-600">
-        Задайте вопрос по заявкам — я сама напишу SQL и пришлю ответ.
-      </p>
+      <p className="text-sm font-medium text-surface-600">{title}</p>
       <div className="mt-4 flex max-w-md flex-wrap justify-center gap-2">
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <button
             key={s}
             onClick={() => onPick(s)}
@@ -386,6 +384,7 @@ function MessageBubble({
   message: ChatMessage;
   onOpenApp: (id: string) => void;
 }) {
+  const { t } = useTranslation();
   const [showSql, setShowSql] = useState(false);
   const isUser = message.role === 'user';
 
@@ -411,7 +410,7 @@ function MessageBubble({
       </div>
       <div className="flex-1 space-y-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-surface-700">ИИ Ассистент</span>
+          <span className="text-xs font-semibold text-surface-700">{t('admin.aiAssistant.label')}</span>
           {message.confidence && (
             <span
               className={cn(
@@ -471,7 +470,7 @@ function MessageBubble({
               ) : (
                 <ChevronRight className="h-3.5 w-3.5" />
               )}
-              SQL запрос
+              {t('admin.aiAssistant.sqlToggle')}
             </button>
             {showSql && (
               <pre className="overflow-x-auto px-3 pb-2 pt-1 text-[11px] leading-snug text-surface-700">
