@@ -57,13 +57,13 @@ public class ApplicationEventConsumer {
             }
             case RECOMMENDATION_GIVEN ->
                     log.debug("recommendation given for {}", event.applicationId());
-            case AI_ANALYSIS_COMPLETED -> {
-                String email = resolveEmail(event);
-                if (email != null) {
-                    String tier = event.payload() != null ? (String) event.payload().get("aiTier") : null;
-                    emailService.sendAiAnalysisReady(email, tier);
-                }
-            }
+            // case AI_ANALYSIS_COMPLETED -> {
+            //     String email = resolveEmail(event);
+            //     if (email != null) {
+            //         String tier = event.payload() != null ? (String) event.payload().get("aiTier") : null;
+            //         emailService.sendAiAnalysisReady(email, tier);
+            //     }
+            // }
             default -> { /* прочие события не требуют уведомлений */ }
         }
     }

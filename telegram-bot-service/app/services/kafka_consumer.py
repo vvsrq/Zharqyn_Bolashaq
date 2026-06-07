@@ -26,9 +26,10 @@ async def build_message_text(event_type: str, payload: dict, lang: str) -> str |
                  from_status=payload.get("fromStatus") or "?",
                  to_status=payload.get("toStatus") or "?")
 
-    if event_type == "AI_ANALYSIS_COMPLETED":
-        extra = payload.get("payload") or {}
-        return t("notif_ai_completed", lang, tier=extra.get("tier", "N/A"))
+    # Leak data if uncommented
+    # if event_type == "AI_ANALYSIS_COMPLETED":
+    #     extra = payload.get("payload") or {}
+    #     return t("notif_ai_completed", lang, tier=extra.get("tier", "N/A"))
 
     if event_type == "FINAL_DECISION":
         extra = payload.get("payload") or {}
