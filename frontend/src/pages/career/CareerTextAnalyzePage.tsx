@@ -1,15 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { careerApi } from '@/api/career';
 import { Spinner } from '@/components/ui';
 import { BrainCircuit, MessageSquareText, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const TEXTAREA_MAX_HEIGHT = 480;
+
 export function CareerTextAnalyzePage() {
   const [text, setText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [clarifyingQuestions, setClarifyingQuestions] = useState<string[]>([]);
   const navigate = useNavigate();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, TEXTAREA_MAX_HEIGHT)}px`;
+  }, [text]);
 
   const handleAnalyze = async () => {
     if (text.length < 30) {
@@ -50,10 +60,12 @@ export function CareerTextAnalyzePage() {
 
       <div className="card shadow-md">
         <textarea
+          ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Мне нравится ковыряться в железках, собирать ПК и я немного пишу на Python. В школе легко дается математика, но химию я терпеть не могу..."
-          className="input-field min-h-[200px] resize-y text-base leading-relaxed"
+          className="input-field min-h-[200px] resize-none overflow-y-auto text-base leading-relaxed"
+          style={{ maxHeight: TEXTAREA_MAX_HEIGHT }}
           autoFocus
         />
 
