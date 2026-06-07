@@ -6,6 +6,7 @@ import type { AdminAnalyticsResponse, ApplicationStatus } from '@/types';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { RefreshCw, TrendingUp, Users, BrainCircuit } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { translateDict } from '@/utils/catalogLocale';
 
 const COLORS = ['#0c8de9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b'];
 
@@ -39,7 +40,7 @@ export function AnalyticsPage() {
 
   const applicationsLabel = t('admin.analytics.applicationsLabel');
   const barData = data.byRegion.map(r => ({
-    name: r.region,
+    name: translateDict('catalogDict.region', r.region),
     [applicationsLabel]: r.total
   }));
 

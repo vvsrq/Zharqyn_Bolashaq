@@ -27,6 +27,11 @@ import {
   formatNumber,
 } from '@/utils/helpers';
 import {
+  programDisplayName,
+  universityDisplayName,
+  translateDict,
+} from '@/utils/catalogLocale';
+import {
   Activity,
   ArrowLeft,
   BrainCircuit,
@@ -276,7 +281,7 @@ export function AdminApplicationDetailPage() {
                 <div><dt className="text-surface-500">{t('admin.appDetail.gender')}</dt><dd>{genderLabel(pd.gender)}</dd></div>
                 <div><dt className="text-surface-500">{t('admin.appDetail.phone')}</dt><dd>{pd.phone}</dd></div>
                 <div><dt className="text-surface-500">{t('admin.appDetail.nationality')}</dt><dd>{pd.nationality}</dd></div>
-                <div><dt className="text-surface-500">{t('admin.appDetail.city')}</dt><dd>{pd.city}</dd></div>
+                <div><dt className="text-surface-500">{t('admin.appDetail.city')}</dt><dd>{translateDict('catalogDict.city', pd.city)}</dd></div>
                 <div><dt className="text-surface-500">{t('admin.appDetail.address')}</dt><dd>{pd.address}</dd></div>
               </dl>
             ) : (
@@ -293,7 +298,7 @@ export function AdminApplicationDetailPage() {
                 <div><dt className="text-surface-500">{t('admin.appDetail.gpa')}</dt><dd>{ed.gpa}/5</dd></div>
                 <div><dt className="text-surface-500">{t('admin.appDetail.entScore')}</dt><dd className="font-mono text-lg font-bold text-brand-600">{ed.entScore}/140</dd></div>
                 <div><dt className="text-surface-500">{t('admin.appDetail.entCertificate')}</dt><dd className="font-mono">{ed.entCertificateNum}</dd></div>
-                <div><dt className="text-surface-500">{t('admin.appDetail.entProfile')}</dt><dd>{ed.entProfile}</dd></div>
+                <div><dt className="text-surface-500">{t('admin.appDetail.entProfile')}</dt><dd>{translateDict('catalogDict.entProfile', ed.entProfile)}</dd></div>
               </dl>
             ) : (
               <p className="text-sm text-surface-400">{t('admin.appDetail.notFilled')}</p>
@@ -311,9 +316,9 @@ export function AdminApplicationDetailPage() {
                       <span className="mr-3 font-bold text-brand-600">#{p.priority}</span>
                       {program ? (
                         <>
-                          <span className="font-medium text-surface-800">{program.programName}</span>
+                          <span className="font-medium text-surface-800">{programDisplayName(program)}</span>
                           <span className="mx-2 text-surface-400">•</span>
-                          <span className="text-surface-600">{program.universityName}</span>
+                          <span className="text-surface-600">{universityDisplayName(program)}</span>
                         </>
                       ) : (
                         <>

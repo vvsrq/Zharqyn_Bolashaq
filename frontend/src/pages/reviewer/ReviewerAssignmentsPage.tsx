@@ -6,6 +6,7 @@ import { catalogApi } from '@/api/catalog';
 import { Spinner, EmptyState } from '@/components/ui';
 import type { ReviewApplicationListItem } from '@/types';
 import { AI_TIER_COLORS, maskName } from '@/utils/helpers';
+import { translateDict } from '@/utils/catalogLocale';
 import { PlayCircle, Eye, FileSearch } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -69,7 +70,7 @@ export function ReviewerAssignmentsPage() {
           >
             <option value="">{t('reviewer.queue.allRegions')}</option>
             {regions.map((r) => (
-              <option key={r} value={r}>{r}</option>
+              <option key={r} value={r}>{translateDict('catalogDict.region', r)}</option>
             ))}
           </select>
 
@@ -115,7 +116,7 @@ export function ReviewerAssignmentsPage() {
               {filtered.map(app => (
                 <tr key={app.applicationId} className="border-b border-surface-100 hover:bg-surface-50">
                   <td className="px-5 py-4 font-medium text-surface-800">{maskName(app.applicantName)}</td>
-                  <td className="px-5 py-4 text-surface-600">{app.region || '—'}</td>
+                  <td className="px-5 py-4 text-surface-600">{app.region ? translateDict('catalogDict.region', app.region) : '—'}</td>
                   <td className="px-5 py-4 font-mono">{app.gpa || 0} / {app.entScore || 0}</td>
                   <td className="px-5 py-4">
                     {app.aiTier ? (

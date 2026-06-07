@@ -210,6 +210,8 @@ export interface ApplicationHistoryItem {
 export interface University {
   id: string;
   name: string;
+  nameKz?: string | null;
+  nameEn?: string | null;
   city: string;
   region: string;
 }
