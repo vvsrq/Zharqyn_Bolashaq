@@ -34,4 +34,7 @@ public class Application {
 
     @Column(name = "comment", columnDefinition = "TEXT")
     private String comment;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
 }

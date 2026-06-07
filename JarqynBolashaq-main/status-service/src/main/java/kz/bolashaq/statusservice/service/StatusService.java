@@ -27,7 +27,7 @@ public class StatusService {
 
     @Transactional(readOnly = true)
     public ApplicationStatusResponse getStatusByIin(String iin) {
-        Application app = applicationRepository.findByIin(iin)
+        Application app = applicationRepository.findFirstByIinOrderByCreatedAtDesc(iin)
                 .orElseThrow(() -> new IllegalArgumentException("Заявка с ИИН " + iin + " не найдена"));
         return ApplicationStatusResponse.from(app);
     }
