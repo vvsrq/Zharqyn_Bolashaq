@@ -32,14 +32,15 @@ async def consume_link_token(token: str) -> dict | None:
 
 async def get_user_applications(user_id: str, user_email: str = "") -> list | None:
     """
-    Запрашивает список заявок пользователя.
-    Требует X-User-Id + X-User-Email — gateway проверяет оба заголовка.
+    Ходим напрямую в application-service (минуя gateway — у бота нет JWT).
+    application-service принимает X-User-Id + X-User-Email + X-Internal-Secret.
     """
-    url = f"{settings.BACKEND_BASE_URL}/api/v1/applications/me"
+    url = f"{settings.APPLICATION_SERVICE_URL}/api/v1/applications/me"
     headers = {
         "X-Internal-Secret": settings.APP_INTERNAL_SECRET,
         "X-User-Id": user_id,
         "X-User-Email": user_email,
+        "X-User-Roles": "ROLE_USER",
     }
 
     async with httpx.AsyncClient() as client:
@@ -85,12 +86,12 @@ async def get_application_owner(application_id: str) -> dict | None:
 
 async def create_draft_application(user_id: str, user_email: str) -> str | None:
     """
-    Создаёт черновик заявки через реальный gateway-endpoint:
-    POST /api/v1/applications
-    Аутентификация — через X-User-Id + X-User-Email + X-Internal-Secret.
+    Создаёт черновик заявки напрямую через application-service (минуя gateway).
+    Gateway требует Bearer JWT, которого у бота нет — ходим напрямую через
+    internal auth: X-User-Id + X-User-Email + X-User-Roles + X-Internal-Secret.
     Возвращает ID созданной заявки или None при ошибке.
     """
-    url = f"{settings.BACKEND_BASE_URL}/api/v1/applications"
+    url = f"{settings.APPLICATION_SERVICE_URL}/api/v1/applications"
     headers = {
         "X-Internal-Secret": settings.APP_INTERNAL_SECRET,
         "X-User-Id": user_id,
