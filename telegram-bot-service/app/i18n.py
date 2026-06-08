@@ -12,7 +12,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # apply
         "apply_not_linked": "🔒 <b>Для подачи заявки необходимо войти в систему.</b>\n\nПривяжите Telegram в личном кабинете или пройдите /career.",
         "apply_checking": "🔄 Проверяю ваши текущие заявки...",
-        "apply_draft_exists": "📝 <b>У вас уже есть незаконченная заявка!</b>\n\nПерейдите на сайт, чтобы продолжить:\n\n👉 <a href='{base_url}/applications/{draft_id}/edit'>Продолжить заполнение</a>",
+        "apply_draft_exists": "📝 <b>У вас уже есть незаконченная заявка!</b>\n\nПерейдите на сайт, чтобы продолжить:\n\n👉 <a href='{base_url}/application/{draft_id}/edit'>Продолжить заполнение</a>",
         "apply_wizard_intro": "🚀 <b>Создадим черновик вашей заявки!</b>\nЯ задам 3 вопроса. Остальное заполните на сайте.\n\n<i>Шаг 1 из 3:</i> Введите ваше полное ФИО (как в документах):",
         "apply_step2": "📍 <i>Шаг 2 из 3:</i> Укажите регион или город проживания (например: Алматы):",
         "apply_step3": "📊 <i>Шаг 3 из 3:</i> Средний балл (GPA) в аттестате?\n(Например: 4.8 или 3.5)",
@@ -20,7 +20,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "apply_gpa_invalid": "⚠️ Введите корректный балл (число от 0 до 5, например: <b>4.8</b>).",
         "apply_creating": "⏳ Создаю черновик вашей заявки...",
         "apply_auth_error": "❌ Ошибка авторизации. Привяжите аккаунт заново.",
-        "apply_success": "✅ <b>Черновик создан!</b>\n\nЗагрузите документы и завершите подачу:\n👉 <a href='{base_url}/applications/{app_id}/edit'>Перейти к заявке #{app_id}</a>",
+        "apply_success": "✅ <b>Черновик создан!</b>\n\nЗагрузите документы и завершите подачу:\n👉 <a href='{base_url}/application/{app_id}/edit'>Перейти к заявке #{app_id}</a>",
         "apply_error": "❌ Ошибка при создании черновика. Попробуйте создать заявку на сайте.",
         # status
         "status_not_linked": "🔒 <b>Сначала привяжите аккаунт!</b>\n\nЗайдите в личный кабинет и нажмите «Привязать Telegram».",
@@ -81,7 +81,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # apply
         "apply_not_linked": "🔒 <b>Өтінім беру үшін жүйеге кіру қажет.</b>\n\nТелеграмды жеке кабинетте байланыстырыңыз немесе /career өтіңіз.",
         "apply_checking": "🔄 Ағымдағы өтінімдеріңіз тексерілуде...",
-        "apply_draft_exists": "📝 <b>Аяқталмаған өтінімініз бар!</b>\n\nЖалғастыру үшін сайтқа өтіңіз:\n\n👉 <a href='{base_url}/applications/{draft_id}/edit'>Толтыруды жалғастыру</a>",
+        "apply_draft_exists": "📝 <b>Аяқталмаған өтінімініз бар!</b>\n\nЖалғастыру үшін сайтқа өтіңіз:\n\n👉 <a href='{base_url}/application/{draft_id}/edit'>Толтыруды жалғастыру</a>",
         "apply_wizard_intro": "🚀 <b>Өтінім жасайық!</b>\nМен 3 сұрақ қоямын. Қалғанын сайтта толтырасыз.\n\n<i>1-қадам (3-тен):</i> Толық аты-жөніңізді енгізіңіз (құжаттардағыдай):",
         "apply_step2": "📍 <i>2-қадам (3-тен):</i> Тұрғылықты аймақ немесе қала (мысалы: Алматы):",
         "apply_step3": "📊 <i>3-қадам (3-тен):</i> Орташа балл (GPA)?\n(Мысалы: 4.8 немесе 3.5)",
@@ -89,7 +89,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "apply_gpa_invalid": "⚠️ Дұрыс балл енгізіңіз (0-ден 5-ке дейін, мысалы: <b>4.8</b>).",
         "apply_creating": "⏳ Өтінім жасалуда...",
         "apply_auth_error": "❌ Авторизация қатесі. Аккаунтты қайта байланыстырыңыз.",
-        "apply_success": "✅ <b>Жоба жасалды!</b>\n\nҚұжаттарды жүктеп, өтінімді аяқтаңыз:\n👉 <a href='{base_url}/applications/{app_id}/edit'>Өтінімге өту #{app_id}</a>",
+        "apply_success": "✅ <b>Жоба жасалды!</b>\n\nҚұжаттарды жүктеп, өтінімді аяқтаңыз:\n👉 <a href='{base_url}/application/{app_id}/edit'>Өтінімге өту #{app_id}</a>",
         "apply_error": "❌ Жоба жасауда қате шықты. Сайтта тікелей өтінім жасап көріңіз.",
         # status
         "status_not_linked": "🔒 <b>Алдымен аккаунтты байланыстырыңыз!</b>\n\nЖеке кабинетке кіріп, «Telegram байланыстыру» түймесін басыңыз.",
@@ -150,7 +150,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # apply
         "apply_not_linked": "🔒 <b>You need to log in to submit an application.</b>\n\nLink your Telegram in your personal account or take /career.",
         "apply_checking": "🔄 Checking your current applications...",
-        "apply_draft_exists": "📝 <b>You already have an unfinished application!</b>\n\nContinue on the website:\n\n👉 <a href='{base_url}/applications/{draft_id}/edit'>Continue application</a>",
+        "apply_draft_exists": "📝 <b>You already have an unfinished application!</b>\n\nContinue on the website:\n\n👉 <a href='{base_url}/application/{draft_id}/edit'>Continue application</a>",
         "apply_wizard_intro": "🚀 <b>Let's create your application draft!</b>\nI'll ask 3 quick questions. You can fill in the rest on the website.\n\n<i>Step 1 of 3:</i> Enter your full name (as in documents):",
         "apply_step2": "📍 <i>Step 2 of 3:</i> Enter your region or city (e.g.: Almaty):",
         "apply_step3": "📊 <i>Step 3 of 3:</i> What is your GPA?\n(e.g.: 4.8 or 3.5)",
@@ -158,7 +158,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "apply_gpa_invalid": "⚠️ Please enter a valid GPA (number from 0 to 5, e.g.: <b>4.8</b>).",
         "apply_creating": "⏳ Creating your application draft...",
         "apply_auth_error": "❌ Authorization error. Please link your account again.",
-        "apply_success": "✅ <b>Draft created successfully!</b>\n\nUpload documents and complete your application:\n👉 <a href='{base_url}/applications/{app_id}/edit'>Go to application #{app_id}</a>",
+        "apply_success": "✅ <b>Draft created successfully!</b>\n\nUpload documents and complete your application:\n👉 <a href='{base_url}/application/{app_id}/edit'>Go to application #{app_id}</a>",
         "apply_error": "❌ Error creating draft. Please try creating the application directly on the website.",
         # status
         "status_not_linked": "🔒 <b>Link your account first!</b>\n\nGo to your personal account and click «Link Telegram».",
